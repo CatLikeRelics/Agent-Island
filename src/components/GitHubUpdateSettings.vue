@@ -4,7 +4,7 @@ import { errorText, invoke } from '../desktop/bridge'
 import { usePreviewStore } from '../stores/preview'
 
 interface GitHubSettings {
-  repository: string
+  currentVersion: string
   enabled: boolean
 }
 
@@ -48,7 +48,7 @@ onMounted(() => run(async () => {
 </script>
 
 <template>
-  <h3>GitHub 更新 <span v-if="settings">{{ settings.repository }}</span></h3>
+  <h3>GitHub 更新 <span v-if="settings">当前版本 v{{ settings.currentVersion }}</span></h3>
   <template v-if="settings?.enabled">
     <div class="github-update-actions">
       <button class="mail-secondary-button" :disabled="busy" @click="run(check)">检查更新</button>

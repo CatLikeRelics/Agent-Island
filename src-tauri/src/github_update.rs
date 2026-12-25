@@ -1,4 +1,4 @@
-use crate::{config::AppState, local_update};
+use crate::{config::AppState, update_installer};
 use reqwest::{
     blocking::{Client, RequestBuilder, Response},
     header,
@@ -12,7 +12,7 @@ use std::{
     io::{self, Read, Write},
     time::Duration,
 };
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 const REPOSITORY: &str = "CatLikeRelics/Agent-Island";
 const API: &str = "https://api.github.com/repos/CatLikeRelics/Agent-Island/releases";
@@ -21,7 +21,7 @@ const MAX_INSTALLER_BYTES: u64 = 256 * 1024 * 1024;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitHubSettings {
-    repository: &'static str,
+    current_version: String,
     enabled: bool,
 }
 
@@ -57,7 +57,7 @@ impl Release {
         if !version.pre.is_empty() || !version.cmp_precedence(current).is_gt() {
             return Ok(None);
         }
-        let name = local_update::installer_name(&version);
+        let name = update_installer::installer_name(&version);
         let find = |name: &str, max_size: u64| {
             self.assets
                 .iter()
@@ -70,7 +70,10 @@ impl Release {
                 .ok_or_else(|| format!("GitHub Release v{version} 缺少可用附件 {name}"))
         };
         let installer = find(&name, MAX_INSTALLER_BYTES)?;
-        let signature = find(&format!("{name}.sig"), local_update::MAX_SIGNATURE_BYTES)?;
+        let signature = find(
+            &format!("{name}.sig"),
+            update_installer::MAX_SIGNATURE_BYTES,
+        )?;
         Ok(Some(Package {
             version,
             tag_name: self.tag_name,
@@ -186,20 +189,25 @@ fn download_asset(
 }
 
 #[tauri::command]
-pub fn github_update_settings() -> GitHubSettings {
+pub fn github_update_settings(app: AppHandle) -> GitHubSettings {
     GitHubSettings {
-        repository: REPOSITORY,
-        enabled: local_update::public_key().is_ok(),
+        current_version: app.package_info().version.to_string(),
+        enabled: update_installer::public_key().is_ok(),
     }
 }
 
 #[tauri::command]
 pub async fn github_update_check(app: AppHandle) -> Result<Option<String>, String> {
+    Ok(check_for_update(&app)
+        .await?
+        .map(|package| package.version.to_string()))
+}
+
+async fn check_for_update(app: &AppHandle) -> Result<Option<Package>, String> {
     let current = app.package_info().version.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        local_update::public_key()?;
-        let package = latest_package(&client()?, &current)?;
-        Ok(package.map(|package| package.version.to_string()))
+        update_installer::public_key()?;
+        latest_package(&client()?, &current)
     })
     .await
     .map_err(|_| "无法完成 GitHub 更新检查")?
@@ -213,31 +221,83 @@ pub async fn github_update_install(
 ) -> Result<(), String> {
     #[cfg(windows)]
     {
-        let current = app.package_info().version.clone();
-        local_update::install_update(app, &state, &version, move |version, staged_path| {
-            let client = client()?;
-            let package = latest_package(&client, &current)?
-                .filter(|package| &package.version == version)
-                .ok_or("GitHub Release 已变化，请重新检查更新")?;
-            let mut signature_bytes = Vec::new();
-            download_asset(
-                &client,
-                &package.tag_name,
-                &package.signature,
-                &mut signature_bytes,
-            )?;
-            let signature = local_update::parse_signature(signature_bytes.as_slice())?;
-            let installer = File::create_new(staged_path).map_err(|_| "无法暂存 GitHub 安装包")?;
-            download_asset(&client, &package.tag_name, &package.installer, installer)?;
-            Ok(signature)
-        })
-        .await
+        let version = Version::parse(&version).map_err(|_| "无效的更新版本号")?;
+        let package = check_for_update(&app)
+            .await?
+            .filter(|package| package.version == version)
+            .ok_or("GitHub Release 已变化，请重新检查更新")?;
+        install_package(app, &state, package).await
     }
     #[cfg(not(windows))]
     {
         let _ = (app, state, version);
         Err("GitHub 更新仅支持 Windows 桌面版".into())
     }
+}
+
+#[cfg(windows)]
+async fn install_package(app: AppHandle, state: &AppState, package: Package) -> Result<(), String> {
+    update_installer::install_update(app, state, package.version, move |staged_path| {
+        let client = client()?;
+        let mut signature_bytes = Vec::new();
+        download_asset(
+            &client,
+            &package.tag_name,
+            &package.signature,
+            &mut signature_bytes,
+        )?;
+        let signature = update_installer::parse_signature(signature_bytes.as_slice())?;
+        let installer = File::create_new(staged_path).map_err(|_| "无法暂存 GitHub 安装包")?;
+        download_asset(&client, &package.tag_name, &package.installer, installer)?;
+        Ok(signature)
+    })
+    .await
+}
+
+#[cfg(windows)]
+pub(crate) fn check_on_startup(app: AppHandle) {
+    use rfd::{AsyncMessageDialog, MessageButtons, MessageDialogResult, MessageLevel};
+
+    tauri::async_runtime::spawn(async move {
+        let Ok(Some(package)) = check_for_update(&app).await else {
+            return;
+        };
+        let state = app.state::<AppState>();
+        if !state
+            .update_install
+            .try_lock()
+            .is_ok_and(|started| !*started)
+        {
+            return;
+        }
+
+        const UPDATE: &str = "立即更新";
+        let mut dialog = AsyncMessageDialog::new()
+            .set_title("Agent Island 更新")
+            .set_description(format!(
+                "发现新版本 v{}。是否立即下载并更新？\n\n安装时 Agent Island 会自动重启。",
+                package.version
+            ))
+            .set_buttons(MessageButtons::OkCancelCustom("稍后".into(), UPDATE.into()));
+        if let Some(window) = app
+            .get_webview_window("main")
+            .filter(|window| window.is_visible().unwrap_or(false))
+        {
+            dialog = dialog.set_parent(&window);
+        }
+        if dialog.show().await != MessageDialogResult::Custom(UPDATE.into()) {
+            return;
+        }
+
+        if let Err(error) = install_package(app.clone(), &state, package).await {
+            let _ = AsyncMessageDialog::new()
+                .set_title("Agent Island 更新失败")
+                .set_description(error)
+                .set_level(MessageLevel::Error)
+                .show()
+                .await;
+        }
+    });
 }
 
 #[cfg(test)]

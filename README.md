@@ -39,19 +39,13 @@ Windows 安装包随应用分发独立的 Python 和 `python-miio`，安装后�
 
 打包脚本按版本将安装包、便携版和 C# 运行时输出到 `release/<版本号>/`，例如 `release/0.4.11/`。最终用户不需要安装 Rust、Node.js、.NET 或编译工具，WebView2 由安装程序按需安装。便携版使用外设电量时需保留主程序旁的 `csharp-helper` 目录。
 
-### 本地更新
-
-从 `0.4.16` 起，运行带本地更新功能的安装包覆盖一次，再到「设置 → 本地更新」选择 `release` 根目录。打开设置或点击「检查更新」会扫描版本号子目录，找到版本更高的 Windows x64 安装包。签名通过后可点击「安装并重启」。原地升级保留设置、账号和凭据，无需网络服务。
-
-后续提高版本号并运行 `desktop:build`。每个版本的目录需同时保留 `Agent-Island_<版本号>_x64-setup.exe` 和同名的 `.exe.sig`。签名同时绑定安装包内容和版本号。已有的未签名安装包仍可手动运行。
-
-首次打包使用 `%LOCALAPPDATA%\AgentIsland\ReleaseSigning\agent-island.key` 及其 `.pub` 文件，后续打包沿用这对密钥。请安全备份密钥对；既有客户端只信任首次安装包内置的公钥。已有密钥可通过 `AGENT_ISLAND_SIGNING_KEY_PATH` 指定私钥文件，旁边需有同名 `.pub` 文件。加密私钥可通过 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 提供密码。
-
 ### GitHub 更新
 
-从 `0.4.18` 起，「设置 → GitHub 更新」可以检查 [`CatLikeRelics/Agent-Island` 的正式 Release](https://github.com/CatLikeRelics/Agent-Island/releases)。找到新版后，点击「下载并重启安装」，应用从公开仓库下载附件并用内置公钥验签，再执行覆盖安装。整个过程无需登录 GitHub。
+从 `0.4.19` 起，Agent Island 每次启动时在后台检查一次 GitHub 正式 Release。发现更高版本时，弹窗提供「稍后」和「立即更新」。确认后，应用下载安装包并用内置公钥验签，随后覆盖安装并重启。也可以在「设置 → GitHub 更新」手动检查。整个过程无需登录 GitHub。 [正式 Release](https://github.com/CatLikeRelics/Agent-Island/releases)
 
-每次发布先提高版本号并运行 `desktop:build`，沿用现有签名密钥。在 GitHub 创建对应的 `v<版本号>` 正式 Release，同时上传 Windows x64 安装包和同名的 `.exe.sig`。从 `0.4.17` 首次启用此功能，可以先通过本地更新安装 `0.4.18`。
+每次发布先提高版本号并运行 `desktop:build`，沿用现有签名密钥。在 GitHub 创建对应的 `v<版本号>` 正式 Release，同时上传 Windows x64 安装包和同名的 `.exe.sig`。签名绑定安装包内容和版本号。
+
+默认密钥位于 `%LOCALAPPDATA%\AgentIsland\ReleaseSigning\agent-island.key`，对应公钥为同名 `.pub` 文件。已有密钥可通过 `AGENT_ISLAND_SIGNING_KEY_PATH` 指定私钥文件，旁边需有对应的 `.pub` 文件。加密私钥可通过 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 提供密码。
 
 从托盘菜单的「外设电量」或灵动窗详情中的鼠标图标打开独立窗口，设置任务栏位置、设备名称、显示开关和每台设备的颜色。 [兼容型号与验证记录](modules/csharp-helper/README.md)
 

@@ -11,7 +11,7 @@ pub struct AppState {
     pub fullscreen_hidden: AtomicBool,
     pub codex: crate::codex::Locator,
     pub backup: crate::backup::Sessions,
-    pub local_update_install: tokio::sync::Mutex<bool>,
+    pub update_install: tokio::sync::Mutex<bool>,
     pub mail_watchers: Mutex<HashMap<String, Arc<crate::mail_watch::WatchControl>>>,
     pub mail_delivery: Mutex<HashMap<String, String>>,
 }
@@ -81,7 +81,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(path: PathBuf) -> Self {
         let config = fs::read(&path).ok().and_then(|bytes| serde_json::from_slice::<AppConfig>(&bytes).ok()).unwrap_or_default();
-        Self { config: Mutex::new(config), path, peripherals: Default::default(), quota_lock: tokio::sync::Mutex::new(()), mail_lock: tokio::sync::Mutex::new(()), messages: Mutex::new(vec![]), deepseek_auth_failed: Mutex::new(None), recent_quota: Mutex::new(None), mail_auth_failed: Mutex::new(HashSet::new()), fullscreen_hidden: AtomicBool::new(false), codex: Default::default(), backup: Default::default(), local_update_install: Default::default(), mail_watchers: Mutex::new(HashMap::new()), mail_delivery: Mutex::new(HashMap::new()) }
+        Self { config: Mutex::new(config), path, peripherals: Default::default(), quota_lock: tokio::sync::Mutex::new(()), mail_lock: tokio::sync::Mutex::new(()), messages: Mutex::new(vec![]), deepseek_auth_failed: Mutex::new(None), recent_quota: Mutex::new(None), mail_auth_failed: Mutex::new(HashSet::new()), fullscreen_hidden: AtomicBool::new(false), codex: Default::default(), backup: Default::default(), update_install: Default::default(), mail_watchers: Mutex::new(HashMap::new()), mail_delivery: Mutex::new(HashMap::new()) }
     }
     pub fn save(&self, config: &AppConfig) -> Result<(), String> {
         if let Some(parent) = self.path.parent() { fs::create_dir_all(parent).map_err(|_| "无法创建配置目录")?; }

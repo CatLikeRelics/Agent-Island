@@ -7,7 +7,6 @@ import AppIcon from './AppIcon.vue'
 import ProviderIcon from './ProviderIcon.vue'
 import DetailTriggerControl from './DetailTriggerControl.vue'
 import MijiaPlugSettings from './MijiaPlugSettings.vue'
-import LocalUpdateSettings from './LocalUpdateSettings.vue'
 import GitHubUpdateSettings from './GitHubUpdateSettings.vue'
 import { useMailStore } from '../stores/mail'
 import { desktopState, errorText, invoke, isDesktop, type CodexReport } from '../desktop/bridge'
@@ -126,7 +125,6 @@ onBeforeUnmount(() => clearTimeout(appliedTimer))
       <div v-else-if="connection" class="connection-note"><AppIcon :name="connection === 'codex' ? 'code' : 'key'" :size="15" /><p>{{ connection === 'codex' ? '封装桌面应用后，将通过本机 Codex 登录状态获取额度。' : '封装桌面应用后，在这里配置 API Key，并使用系统安全存储。预览阶段无需输入密钥。' }}</p></div>
     </section>
     <section v-if="isDesktop" class="settings-section"><MijiaPlugSettings /></section>
-    <section v-if="isDesktop" class="settings-section"><LocalUpdateSettings /></section>
     <section v-if="isDesktop" class="settings-section"><GitHubUpdateSettings /></section>
     <section v-if="isDesktop" class="settings-section">
       <button class="connection-row" :disabled="connecting" @click="openBackup"><AppIcon name="key" :size="20" /><span>备份与迁移<small>加密导出设置、密钥和邮箱账号</small></span><AppIcon name="chevron" :size="14" /></button>

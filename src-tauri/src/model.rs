@@ -157,8 +157,6 @@ pub struct AppConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deepseek_history: Option<crate::balance_history::BalanceHistory>,
     pub peripherals: crate::peripherals::PeripheralPreferences,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub local_update_directory: Option<std::path::PathBuf>,
 }
 
 #[cfg(test)] mod polling_settings_tests {
