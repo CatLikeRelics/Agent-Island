@@ -1,0 +1,38 @@
+[[permission]]
+identifier = "desktop-commands"
+description = "Existing desktop commands and the statistics window launcher"
+commands.allow = [
+  "desktop_bootstrap", "settings_save", "dock_save", "codex_config_save", "codex_retest",
+  "deepseek_key_save", "deepseek_key_delete", "quota_refresh", "mail_test",
+  "mail_save", "mail_delete", "mail_refresh", "mail_set_read", "mail_mark_all_read",
+  "backup_summary", "backup_export", "backup_pick", "backup_preview", "backup_apply", "backup_cancel",
+  "open_mail_link", "native_mail_mode", "native_auto_hide", "native_pointer",
+  "native_bounds", "native_cursor_events", "native_show", "native_context_menu",
+  "usage_stats_open", "peripherals_open",
+  "local_update_settings", "local_update_choose_directory", "local_update_check", "local_update_install",
+]
+
+[[permission]]
+identifier = "peripherals-commands"
+description = "Read peripheral battery state and configure the taskbar widget and its devices"
+commands.allow = ["peripherals_state", "peripherals_display_save", "peripherals_device_save", "peripherals_window_action"]
+
+[[permission]]
+identifier = "mijia-power-commands"
+description = "Configure and read the Mi Home plug and capture a local diagnostic report"
+commands.allow = ["mijia_power_configure", "mijia_power_read", "mijia_power_diagnostics"]
+
+[[permission]]
+identifier = "usage-stats-read"
+description = "Read local token usage and refresh provider quotas"
+commands.allow = ["usage_stats_read"]
+
+[[permission]]
+identifier = "usage-stats-appearance"
+description = "Read the statistics window theme and fonts"
+commands.allow = ["usage_stats_appearance"]
+
+[[permission]]
+identifier = "usage-stats-window-action"
+description = "Control the calling statistics window"
+commands.allow = ["usage_stats_window_action"]

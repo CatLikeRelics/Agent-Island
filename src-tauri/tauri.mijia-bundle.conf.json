@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "useLocalToolsDir": true,
+    "resources": {
+      "../.desktop-tools/mijia-runtime/python/": "mijia-python/",
+      "../.desktop-tools/csharp-helper/": "csharp-helper/"
+    }
+  }
+}

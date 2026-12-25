@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.vite/
+coverage/
+artifacts/
+*.local
+.desktop-tools/
+src-tauri/target/
+release/
+.pnpm-store/
+.worktrees/
+src-tauri/gen/
+*.aibackup
+.env
+.env.*
+*.key
+*.pem

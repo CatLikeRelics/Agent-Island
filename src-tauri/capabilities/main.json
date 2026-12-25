@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Local island window and application events",
+  "windows": ["main"],
+  "permissions": ["desktop-commands", "mijia-power-commands", "core:default", "core:window:allow-start-dragging", "core:window:allow-start-resize-dragging", "core:window:allow-current-monitor", "core:window:allow-primary-monitor", "core:window:allow-monitor-from-point", "core:window:allow-available-monitors"]
+}

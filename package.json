@@ -1,0 +1,34 @@
+{
+  "name": "agent-island",
+  "private": true,
+  "version": "0.4.16",
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit",
+    "dev:desktop": "vite --host 127.0.0.1 --port 5174 --strictPort",
+    "desktop:dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop.ps1 dev",
+    "desktop:check": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop.ps1 check",
+    "desktop:test": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop.ps1 test",
+    "desktop:debug": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop.ps1 debug",
+    "desktop:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/desktop.ps1 build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.12.4",
+    "dompurify": "^3.4.17",
+    "pinia": "^3.0.3",
+    "vue": "^3.5.22"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4",
+    "@vitejs/plugin-vue": "^6.0.1",
+    "typescript": "~5.9.3",
+    "vite": "^7.1.7",
+    "vitest": "^3.2.4",
+    "vue-tsc": "^3.1.0"
+  }
+}

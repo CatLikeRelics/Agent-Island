@@ -1,0 +1,51 @@
+[package]
+name = "agent-island"
+version = "0.4.16"
+description = "Agent quota and mailbox desktop island"
+authors = ["LazyCat"]
+edition = "2021"
+rust-version = "1.85"
+
+[lib]
+name = "agent_island_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-runtime = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-autostart = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+chrono = { version = "0.4", features = ["serde"] }
+tokio = { version = "1", features = ["process", "sync", "time"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+imap = "=3.0.0-alpha.15"
+native-tls = "0.2"
+mailparse = "0.16"
+html2text = "0.12"
+base64 = "0.22"
+minisign-verify = "0.3.2"
+semver = "1"
+walkdir = "2"
+argon2 = { version = "0.5", features = ["zeroize"] }
+aes-gcm = { version = "0.10", features = ["zeroize"] }
+getrandom = "0.3"
+tempfile = "3"
+zeroize = { version = "1", features = ["serde"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6.1"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_System_Registry", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading"] }
+windows = { version = "0.62", features = ["ApplicationModel", "Management_Deployment", "Win32_System_WinRT"] }
+rfd = { version = "0.15.4", default-features = false, features = ["common-controls-v6"] }
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+opt-level = "s"

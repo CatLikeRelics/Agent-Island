@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "usage-stats",
+  "description": "Read model usage and control the independent statistics window",
+  "windows": ["usage-stats"],
+  "permissions": ["usage-stats-read", "usage-stats-appearance", "usage-stats-window-action"]
+}

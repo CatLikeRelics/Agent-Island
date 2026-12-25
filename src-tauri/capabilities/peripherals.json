@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "peripherals",
+  "description": "Standalone peripheral battery window",
+  "windows": ["peripherals"],
+  "permissions": ["peripherals-commands", "core:event:allow-listen", "core:event:allow-unlisten"]
+}

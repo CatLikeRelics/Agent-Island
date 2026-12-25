@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1000" viewBox="0 0 1440 1000" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="650" y1="0" x2="650" y2="1000" gradientUnits="userSpaceOnUse"><stop stop-color="#242C37"/><stop offset=".49" stop-color="#4D5D67"/><stop offset="1" stop-color="#7A8177"/></linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(1080 390) rotate(125) scale(610 850)" gradientUnits="userSpaceOnUse"><stop stop-color="#B8B2A1" stop-opacity=".48"/><stop offset="1" stop-color="#B8B2A1" stop-opacity="0"/></radialGradient>
+    <linearGradient id="back" x1="600" y1="440" x2="600" y2="1000" gradientUnits="userSpaceOnUse"><stop stop-color="#657778"/><stop offset="1" stop-color="#344D53"/></linearGradient>
+    <linearGradient id="middle" x1="950" y1="520" x2="700" y2="1000" gradientUnits="userSpaceOnUse"><stop stop-color="#455A5C"/><stop offset="1" stop-color="#253D40"/></linearGradient>
+    <linearGradient id="front" x1="200" y1="700" x2="800" y2="1000" gradientUnits="userSpaceOnUse"><stop stop-color="#21393B"/><stop offset="1" stop-color="#182B30"/></linearGradient>
+    <filter id="blur"><feGaussianBlur stdDeviation="45"/></filter>
+    <filter id="grain"><feTurbulence baseFrequency=".8" numOctaves="3" stitchTiles="stitch" type="fractalNoise"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".035"/></feComponentTransfer></filter>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1440v1000H0z"/>
+  <path fill="url(#glow)" d="M0 0h1440v1000H0z"/>
+  <ellipse cx="1120" cy="430" rx="220" ry="100" fill="#D9CDB1" opacity=".09" filter="url(#blur)"/>
+  <path d="M-100 690C105 678 254 406 487 482c173 56 246 176 403 117 180-68 200-89 350-14 99 50 188 73 300 38v490H-100V690Z" fill="url(#back)"/>
+  <path d="M-100 836c249 42 379-203 598-185 141 12 219 35 350-16 119-46 162-118 312-101 117 14 202 151 380 161v418H-100V836Z" fill="url(#middle)"/>
+  <path d="M-100 724c195-82 349 72 529 118 177 46 257-20 422 11 194 36 354 121 689-10v270H-100V724Z" fill="url(#front)"/>
+  <path d="M-100 940c284-7 431-30 578 7 184 47 283 33 439-4 160-38 303 46 623-13v183H-100V940Z" fill="#14282C" opacity=".6"/>
+  <path fill="#fff" filter="url(#grain)" d="M0 0h1440v1000H0z"/>
+</svg>
