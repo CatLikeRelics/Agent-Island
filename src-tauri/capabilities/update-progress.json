@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "update-progress",
+  "description": "Standalone update progress window",
+  "windows": ["update-progress"],
+  "permissions": ["update-progress-commands", "core:window:allow-close"]
+}

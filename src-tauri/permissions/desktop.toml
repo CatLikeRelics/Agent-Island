@@ -13,6 +13,11 @@ commands.allow = [
 ]
 
 [[permission]]
+identifier = "update-progress-commands"
+description = "Read download and installation progress from the update window"
+commands.allow = ["update_progress_subscribe"]
+
+[[permission]]
 identifier = "peripherals-commands"
 description = "Read peripheral battery state and configure the taskbar widget and its devices"
 commands.allow = ["peripherals_state", "peripherals_display_save", "peripherals_device_save", "peripherals_window_action"]

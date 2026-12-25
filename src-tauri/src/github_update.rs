@@ -1,4 +1,7 @@
-use crate::{config::AppState, update_installer};
+use crate::{
+    config::AppState,
+    update_installer::{self, UpdatePhase},
+};
 use reqwest::{
     blocking::{Client, RequestBuilder, Response},
     header,
@@ -10,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     fs::File,
     io::{self, Read, Write},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tauri::{AppHandle, Manager, State};
 
@@ -148,7 +151,8 @@ fn download_asset(
     client: &Client,
     tag: &str,
     asset: &Asset,
-    mut target: impl Write,
+    target: impl Write,
+    on_progress: impl FnMut(u64),
 ) -> Result<(), String> {
     let timeout = Duration::from_secs(300);
     let network_error = || format!("无法下载 GitHub 附件 {}", asset.name);
@@ -177,15 +181,43 @@ fn download_asset(
             .send()
             .map_err(|_| network_error())?;
     }
-    let copied = io::copy(
-        &mut check_status(response)?.take(asset.size + 1),
-        &mut target,
-    )
-    .map_err(|_| format!("下载或保存 GitHub 附件 {} 失败", asset.name))?;
+    let copied = copy_asset_body(check_status(response)?, target, asset.size, on_progress)
+        .map_err(|_| format!("下载或保存 GitHub 附件 {} 失败", asset.name))?;
     if copied != asset.size {
         return Err(format!("GitHub 附件 {} 的下载大小不匹配", asset.name));
     }
     Ok(())
+}
+
+fn copy_asset_body(
+    source: impl Read,
+    mut target: impl Write,
+    total: u64,
+    mut on_progress: impl FnMut(u64),
+) -> io::Result<u64> {
+    let mut source = source.take(total + 1);
+    let mut buffer = [0; 64 * 1024];
+    let mut downloaded = 0;
+    let mut next_report = Instant::now();
+    loop {
+        let read = match source.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(read) => read,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        };
+        target.write_all(&buffer[..read])?;
+        downloaded += read as u64;
+        let now = Instant::now();
+        if downloaded < total && now >= next_report {
+            on_progress(downloaded);
+            next_report = now + Duration::from_millis(100);
+        }
+    }
+    if downloaded == total {
+        on_progress(downloaded);
+    }
+    Ok(downloaded)
 }
 
 #[tauri::command]
@@ -237,7 +269,7 @@ pub async fn github_update_install(
 
 #[cfg(windows)]
 async fn install_package(app: AppHandle, state: &AppState, package: Package) -> Result<(), String> {
-    update_installer::install_update(app, state, package.version, move |staged_path| {
+    update_installer::install_update(app, state, package.version, move |staged_path, report| {
         let client = client()?;
         let mut signature_bytes = Vec::new();
         download_asset(
@@ -245,10 +277,25 @@ async fn install_package(app: AppHandle, state: &AppState, package: Package) -> 
             &package.tag_name,
             &package.signature,
             &mut signature_bytes,
+            |_| {},
         )?;
         let signature = update_installer::parse_signature(signature_bytes.as_slice())?;
         let installer = File::create_new(staged_path).map_err(|_| "无法暂存 GitHub 安装包")?;
-        download_asset(&client, &package.tag_name, &package.installer, installer)?;
+        let total_bytes = package.installer.size;
+        let on_progress = |downloaded_bytes| {
+            report(UpdatePhase::Downloading {
+                downloaded_bytes,
+                total_bytes,
+            })
+        };
+        on_progress(0);
+        download_asset(
+            &client,
+            &package.tag_name,
+            &package.installer,
+            installer,
+            on_progress,
+        )?;
         Ok(signature)
     })
     .await
@@ -290,6 +337,9 @@ pub(crate) fn check_on_startup(app: AppHandle) {
         }
 
         if let Err(error) = install_package(app.clone(), &state, package).await {
+            if update_installer::progress_window_is_open(&app) {
+                return;
+            }
             let _ = AsyncMessageDialog::new()
                 .set_title("Agent Island 更新失败")
                 .set_description(error)
@@ -356,5 +406,35 @@ mod tests {
         assert!(asset_redirect("https://release-assets.githubusercontent.com/package").is_ok());
         assert!(asset_redirect("http://release-assets.githubusercontent.com/package").is_err());
         assert!(asset_redirect("https://githubusercontent.com.example.org/package").is_err());
+    }
+
+    #[test]
+    fn reports_written_bytes_and_finishes_at_the_exact_asset_size() {
+        let source = vec![42; 150 * 1024];
+        let mut output = Vec::new();
+        let total = source.len() as u64;
+        let mut progress = Vec::new();
+        assert_eq!(
+            copy_asset_body(source.as_slice(), &mut output, total, |bytes| progress
+                .push(bytes))
+            .unwrap(),
+            total
+        );
+        assert_eq!(output, source);
+        assert_eq!(progress.first(), Some(&(64 * 1024)));
+        assert_eq!(progress.last(), Some(&total));
+        assert!(progress.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    #[test]
+    fn truncated_or_oversized_downloads_do_not_report_completion() {
+        let total = 12;
+        for source in [&b"short"[..], &b"too many bytes"[..]] {
+            let mut progress = Vec::new();
+            let copied =
+                copy_asset_body(source, io::sink(), total, |bytes| progress.push(bytes)).unwrap();
+            assert_ne!(copied, total);
+            assert!(progress.iter().all(|&bytes| bytes < total));
+        }
     }
 }

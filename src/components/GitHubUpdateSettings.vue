@@ -35,7 +35,7 @@ function install() {
   const version = available.value
   if (!version) return
   return run(async () => {
-    feedback.value = `正在下载 v${version} 并校验签名…`
+    feedback.value = `正在更新至 v${version}…`
     await store.saveSettings()
     await invoke('github_update_install', { version })
     feedback.value = '正在启动安装程序…'

@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import UsageStatsView from './components/UsageStatsView.vue'
 import PeripheralSettings from './components/PeripheralSettings.vue'
+import UpdateProgressView from './components/UpdateProgressView.vue'
 import './styles/tokens.css'
 import './styles/app.css'
 import './styles/docked-panel.css'
@@ -18,6 +19,7 @@ import { isDesktop } from './desktop/bridge'
 // must not mount the floating island, its polling, pointer pass-through or mail UI.
 const usageStatsView = new URLSearchParams(window.location.search).get('view') === 'usage-stats'
 const peripheralsView = new URLSearchParams(window.location.search).get('view') === 'peripherals'
+const updateProgressView = new URLSearchParams(window.location.search).get('view') === 'update-progress'
 if (usageStatsView) {
   document.documentElement.classList.add('usage-stats-mode')
   document.title = '模型调用统计 · Agent Island'
@@ -26,6 +28,9 @@ if (usageStatsView) {
   document.documentElement.classList.add('peripheral-settings-mode')
   document.title = '外设电量 · Agent Island'
   createApp(PeripheralSettings).mount('#app')
+} else if (updateProgressView) {
+  document.title = 'Agent Island 更新'
+  createApp(UpdateProgressView).mount('#app')
 } else {
   if (isDesktop) document.documentElement.classList.add('native-mode')
   createApp(App).use(createPinia()).mount('#app')

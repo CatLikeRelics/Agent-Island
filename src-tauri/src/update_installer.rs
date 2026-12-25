@@ -2,14 +2,125 @@ use crate::config::AppState;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use minisign_verify::{PublicKey, Signature};
 use semver::Version;
+use serde::Serialize;
 use std::{
     fs::{self, File},
     io::{BufRead, BufReader, Read},
     path::Path,
+    sync::Mutex,
 };
-use tauri::{AppHandle, Manager};
+use tauri::{
+    ipc::Channel, AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+};
 
 const PUBLIC_KEY: Option<&str> = option_env!("AGENT_ISLAND_UPDATE_PUBLIC_KEY");
+const PROGRESS_WINDOW: &str = "update-progress";
+
+#[derive(Clone, Serialize)]
+#[serde(
+    tag = "phase",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub(crate) enum UpdatePhase {
+    Preparing,
+    Downloading {
+        downloaded_bytes: u64,
+        total_bytes: u64,
+    },
+    Verifying,
+    Installing,
+    Failed {
+        message: String,
+    },
+}
+
+#[derive(Clone, Serialize)]
+pub(crate) struct UpdateProgress {
+    version: String,
+    #[serde(flatten)]
+    phase: UpdatePhase,
+}
+
+#[derive(Default)]
+struct ProgressWindowState {
+    current: Option<UpdateProgress>,
+    listener: Option<Channel<UpdateProgress>>,
+}
+
+#[derive(Default)]
+pub(crate) struct UpdateProgressState(Mutex<ProgressWindowState>);
+
+impl UpdateProgressState {
+    fn publish(&self, version: &str, phase: UpdatePhase) {
+        if let Ok(mut state) = self.0.lock() {
+            let progress = UpdateProgress {
+                version: version.into(),
+                phase,
+            };
+            if let Some(listener) = &state.listener {
+                let _ = listener.send(progress.clone());
+            }
+            state.current = Some(progress);
+        }
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn update_progress_subscribe(
+    window: WebviewWindow,
+    state: State<'_, UpdateProgressState>,
+    on_progress: Channel<UpdateProgress>,
+) -> Result<(), String> {
+    if window.label() != PROGRESS_WINDOW {
+        return Err("此命令仅供更新进度窗口使用".into());
+    }
+    let mut state = state.0.lock().map_err(|_| "更新进度不可用")?;
+    if let Some(progress) = &state.current {
+        on_progress
+            .send(progress.clone())
+            .map_err(|_| "无法读取更新进度")?;
+    }
+    state.listener = Some(on_progress);
+    Ok(())
+}
+
+#[cfg(windows)]
+async fn show_progress_window(app: &AppHandle) -> Result<(), String> {
+    let (send, receive) = tokio::sync::oneshot::channel();
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        let result = (|| {
+            if let Some(window) = handle.get_webview_window(PROGRESS_WINDOW) {
+                window.set_closable(false)?;
+                window.unminimize()?;
+                window.show()?;
+                return window.set_focus();
+            }
+            WebviewWindowBuilder::new(
+                &handle,
+                PROGRESS_WINDOW,
+                WebviewUrl::App("index.html?view=update-progress".into()),
+            )
+            .title("Agent Island 更新")
+            .inner_size(440.0, 225.0)
+            .min_inner_size(360.0, 205.0)
+            .maximizable(false)
+            .closable(false)
+            .center()
+            .build()?;
+            Ok(())
+        })();
+        let _ = send.send(result.map_err(|_| "无法打开更新进度窗口".to_string()));
+    })
+    .map_err(|_| "无法打开更新进度窗口")?;
+    receive.await.map_err(|_| "无法打开更新进度窗口")?
+}
+
+pub(crate) fn progress_window_is_open(app: &AppHandle) -> bool {
+    app.get_webview_window(PROGRESS_WINDOW)
+        .is_some_and(|window| window.is_visible().unwrap_or(false))
+}
 
 fn decode_signature_text(encoded: &str) -> Result<String, String> {
     STANDARD
@@ -77,7 +188,8 @@ fn verify_installer(
 fn prepare_installer(
     version: &Version,
     staging_root: &Path,
-    stage: impl FnOnce(&Path) -> Result<Signature, String>,
+    report: &dyn Fn(UpdatePhase),
+    stage: impl FnOnce(&Path, &dyn Fn(UpdatePhase)) -> Result<Signature, String>,
 ) -> Result<(tempfile::TempDir, File), String> {
     use std::os::windows::fs::OpenOptionsExt;
     use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
@@ -109,7 +221,8 @@ fn prepare_installer(
         .tempdir_in(staging_root)
         .map_err(|_| "无法创建更新暂存目录")?;
     let staged_path = staging.path().join("setup.exe");
-    let signature = stage(&staged_path)?;
+    let signature = stage(&staged_path, report)?;
+    report(UpdatePhase::Verifying);
 
     // Keep Windows' write/delete sharing disabled from verification through process creation.
     let lock = fs::OpenOptions::new()
@@ -131,7 +244,7 @@ pub(crate) async fn install_update(
     app: AppHandle,
     state: &AppState,
     version: Version,
-    stage: impl FnOnce(&Path) -> Result<Signature, String> + Send + 'static,
+    stage: impl FnOnce(&Path, &dyn Fn(UpdatePhase)) -> Result<Signature, String> + Send + 'static,
 ) -> Result<(), String> {
     let mut started = state
         .update_install
@@ -148,23 +261,48 @@ pub(crate) async fn install_update(
         .app_local_data_dir()
         .map_err(|_| "无法定位本地应用数据目录")?
         .join("local-updates");
-    let (staging, locked_installer) = tauri::async_runtime::spawn_blocking(move || {
-        prepare_installer(&version, &staging_root, stage)
-    })
-    .await
-    .map_err(|_| "无法准备更新安装包")??;
-    let _plug_idle = crate::mijia_power::POWER_READ.lock().await;
-    state.peripherals.stop();
-    std::process::Command::new(staging.path().join("setup.exe"))
-        .args(["/P", "/UPDATE", "/R"])
-        .current_dir(staging.path())
-        .spawn()
-        .map_err(|error| format!("无法启动更新安装程序：{error}"))?;
-    drop(locked_installer);
-    let _ = staging.keep();
-    *started = true;
-    app.exit(0);
-    Ok(())
+    let target_version = version.to_string();
+    let progress = app.state::<UpdateProgressState>();
+    progress.publish(&target_version, UpdatePhase::Preparing);
+
+    let result: Result<(), String> = async {
+        show_progress_window(&app).await?;
+        let worker_app = app.clone();
+        let worker_version = target_version.clone();
+        let (staging, locked_installer) = tauri::async_runtime::spawn_blocking(move || {
+            let progress = worker_app.state::<UpdateProgressState>();
+            let report = |phase| progress.publish(&worker_version, phase);
+            prepare_installer(&version, &staging_root, &report, stage)
+        })
+        .await
+        .map_err(|_| "无法准备更新安装包")??;
+        progress.publish(&target_version, UpdatePhase::Installing);
+        let _plug_idle = crate::mijia_power::POWER_READ.lock().await;
+        state.peripherals.stop();
+        std::process::Command::new(staging.path().join("setup.exe"))
+            .args(["/P", "/UPDATE", "/R"])
+            .current_dir(staging.path())
+            .spawn()
+            .map_err(|error| format!("无法启动更新安装程序：{error}"))?;
+        drop(locked_installer);
+        let _ = staging.keep();
+        *started = true;
+        app.exit(0);
+        Ok(())
+    }
+    .await;
+    if let Err(error) = &result {
+        progress.publish(
+            &target_version,
+            UpdatePhase::Failed {
+                message: error.clone(),
+            },
+        );
+        if let Some(window) = app.get_webview_window(PROGRESS_WINDOW) {
+            let _ = window.set_closable(true);
+        }
+    }
+    result
 }
 
 #[cfg(test)]
