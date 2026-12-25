@@ -1,0 +1,82 @@
+/* Free-floating details only. Compact capsules and docked pages retain their sizes. */
+.detail-panel .detail-heading h2 { font-size: var(--detail-font-heading); }
+.detail-panel .provider-heading h3 { font-size: var(--detail-font-provider); }
+.detail-panel .overview-status,
+.detail-panel .provider-heading p,
+.detail-panel .plan-tag,
+.detail-panel .provider-meta,
+.detail-panel .currency-tag,
+.detail-panel .quota-legend p,
+.detail-panel .quota-note,
+.detail-panel .missing-note,
+.detail-panel .balance-availability,
+.detail-panel .balance-breakdown div > span,
+.detail-panel .balance-breakdown strong { font-size: var(--detail-font-meta); }
+.detail-panel .overview-status,
+.detail-panel .provider-heading p,
+.detail-panel .provider-meta,
+.detail-panel .quota-legend p,
+.detail-panel .quota-note,
+.detail-panel .balance-breakdown div > span { color: var(--surface-muted); }
+.detail-panel .legend-top,
+.detail-panel .balance-label,
+.detail-panel .detail-footer nav button,
+.detail-panel .status-banner { font-size: var(--detail-font-body); }
+.detail-panel .legend-top strong { font-size: var(--detail-font-value); }
+.detail-panel .ring-center-label { font-size: var(--detail-font-ring-label, 10px); }
+.detail-panel .balance-amount { font-size: var(--detail-font-balance, 34px); }
+.detail-panel .balance-fraction { font-size: var(--detail-font-fraction, 24px); }
+.detail-panel .balance-amount.balance-long { font-size: calc(var(--detail-font-balance, 34px) * .88); }
+.detail-panel .legend-top { flex-wrap: wrap; }
+.detail-panel .provider-heading > div { min-width: 0; }.detail-panel .provider-heading h3 { flex-wrap: wrap; }.detail-panel .provider-meta { max-width: 4em; text-align: right; }
+.detail-panel .balance-breakdown > div { flex: 1; min-width: 0; flex-wrap: wrap; row-gap: 3px; }
+.detail-panel .balance-breakdown strong { overflow-wrap: anywhere; }
+.detail-panel .detail-footer-brand { font-size: 8px; }
+.detail-panel .settings-section h3 { font-size: 13px; }
+.detail-panel .settings-section h3 > span,
+.detail-panel .settings-theme,
+.detail-panel .range-row,
+.detail-panel .range-row output,
+.detail-panel .setting-row small,
+.detail-panel .connection-row small,
+.detail-panel .connection-tag,
+.detail-panel .connection-note,
+.detail-panel .settings-footnote,
+.detail-panel .detail-trigger-setting > small,
+.detail-panel .native-connection-form label,
+.detail-panel .native-connection-form p,
+.detail-panel .native-feedback,
+.detail-panel .native-provider-error { font-size: var(--detail-font-meta); }
+.detail-panel .setting-row,
+.detail-panel .connection-row > span:first-of-type,
+.detail-panel .select-wrap select,
+.detail-panel .apply-button,
+.detail-panel .detail-trigger-setting > span,
+.detail-panel .detail-trigger-options button,
+.detail-panel .native-connection-form input { font-size: var(--detail-font-body); }
+.detail-panel .floating-mail-caption,
+.detail-panel .floating-mail-caption button { font-size: var(--detail-font-meta); }
+/* The floating mailbox uses detail typography; docked summaries have their own settings. */
+.detail-panel .floating-mail-content .mail-summary { padding-top: 10px; padding-bottom: 10px; column-gap: 8px; }
+.detail-panel .floating-mail-content .mail-summary-heading { line-height: 1.5; }
+.detail-panel .floating-mail-content .mail-summary-heading strong { font-size: calc(var(--detail-font-body) + 1px); color: var(--surface-text); }
+.detail-panel .floating-mail-content .mail-summary-subject { font-size: var(--detail-font-body); line-height: 1.5; margin-top: 3px; }
+.detail-panel .floating-mail-content .mail-summary-heading time,
+.detail-panel .floating-mail-content .mail-summary-account { font-size: var(--detail-font-meta); line-height: 1.5; color: var(--surface-muted); }
+.detail-panel .floating-mail-content .mail-horizontal:not(.mail-with-code) .mail-summary-heading { padding-right: 76px; }
+.detail-panel .floating-mail-content .mail-horizontal:not(.mail-with-code) .mail-summary-account { top: 10px; max-width: 68px; }
+.detail-panel .floating-mail-content .mail-unread-dot { margin-top: 8px; }
+.detail-panel .floating-mail-content .verification-heading,
+.detail-panel .floating-mail-content .verification-switch,
+.detail-panel .floating-mail-content .verification-countdown,
+.detail-panel .floating-mail-content .verification-copy-hint,
+.detail-panel .floating-mail-content .mail-copy-error { font-size: var(--detail-font-meta); line-height: 1.5; }
+.detail-panel .floating-mail-content .verification-account { font-size: var(--detail-font-body); line-height: 1.5; }
+.detail-panel .floating-mail-content .mail-page-empty,
+.detail-panel .floating-mail-content .mail-page-empty > button { font-size: var(--detail-font-body); }
+.detail-panel .floating-mail-content .mail-page-empty strong { font-size: var(--detail-font-heading); }
+@media (max-width: 360px) {
+  .detail-panel .detail-footer-brand { display: none; }
+  .detail-panel .codex-quota-body { gap: 12px; }
+  .detail-panel .codex-quota-body > .quota-ring { width: 100px; height: 100px; }
+}

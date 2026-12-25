@@ -1,0 +1,39 @@
+/* Only expanded dock panels use this independent font group. */
+.docked-quota-panel .dock-overview-header { height: auto; min-height: 52px; }
+.docked-quota-panel.layout-horizontal .dock-overview-header { min-height: 38px; }
+.docked-quota-panel .dock-overview-heading h2 { font-size: var(--dock-heading-size, 12px); line-height: 1.35; }
+.docked-quota-panel .dock-overview-heading .status-indicator { font-size: var(--dock-small-size, 8px); line-height: 1.4; }
+.docked-quota-panel .dock-model-title { font-size: var(--dock-title-size, 14px); line-height: 1.4; flex-wrap: wrap; }
+.docked-quota-panel .dock-period-label { font-size: var(--dock-body-size, 11px); line-height: 1.4; }
+.docked-quota-panel .dock-period > div { flex-wrap: wrap; }
+.docked-quota-panel .dock-period strong { font-size: var(--dock-value-size, 18px); line-height: 1.3; }
+.docked-quota-panel .dock-period p, .docked-quota-panel .dock-money-heading p, .docked-quota-panel .dock-money-caption { font-size: var(--dock-meta-size, 9px); line-height: 1.4; }
+.docked-quota-panel.layout-horizontal .codex-page, .docked-quota-panel.layout-horizontal .deepseek-page { align-content: safe center; }
+.docked-quota-panel.layout-horizontal .codex-page { row-gap: 4px; }
+.docked-quota-panel.layout-horizontal .dock-periods { gap: 6px; }
+.docked-quota-panel.layout-horizontal .dock-period strong { line-height: 1.1; }
+.docked-quota-panel.layout-horizontal .dock-period p { line-height: 1.25; }
+.docked-quota-panel .dock-money-amount { font-size: var(--dock-balance-size, 26px); }
+.docked-quota-panel .dock-money-fraction { font-size: var(--dock-fraction-size, 23px); }
+.docked-quota-panel .dock-money-currency { font-size: var(--dock-currency-size, 17px); }
+.docked-quota-panel .dock-money-amount.is-long { font-size: var(--dock-long-balance-size, 21px); }
+.docked-quota-panel .dock-money-amount.is-long .dock-money-fraction { font-size: var(--dock-long-fraction-size, 17px); }
+.docked-quota-panel .dock-money-amount.is-long .dock-money-currency { font-size: var(--dock-long-currency-size, 14px); }
+.docked-quota-panel .dock-money-breakdown dt, .docked-quota-panel .dock-money-breakdown dd { font-size: var(--dock-body-size, 11px); line-height: 1.4; }
+.docked-quota-panel .dock-money-available, .docked-quota-panel .dock-data-note, .docked-quota-panel .dock-notice { font-size: var(--dock-small-size, 8px); line-height: 1.4; }
+.docked-quota-panel .dock-empty-page, .docked-quota-panel .mail-page-empty { font-size: var(--dock-body-size, 11px); }
+.docked-quota-panel .verification-heading, .docked-quota-panel .verification-account, .docked-quota-panel .mail-summary-heading strong { font-size: var(--dock-body-size, 11px); line-height: 1.4; }
+.docked-quota-panel .verification-countdown, .docked-quota-panel .mail-summary-subject { font-size: var(--dock-meta-size, 9px); line-height: 1.4; }
+.docked-quota-panel .verification-copy-hint, .docked-quota-panel .verification-switch, .docked-quota-panel .mail-summary-heading time, .docked-quota-panel .mail-summary-account, .docked-quota-panel .mail-copy-error { font-size: var(--dock-small-size, 8px); line-height: 1.4; }
+.docked-quota-panel .verification-value { font-size: var(--dock-code-size, 28px); overflow-wrap: anywhere; }
+.docked-quota-panel .verification-card { align-self: safe center; }
+.docked-quota-panel.layout-vertical .mail-page.mail-with-code { grid-template-rows: auto minmax(0, 1fr); }
+.dock-settings-entry { margin-top: 10px; }
+.dock-preview-providers { display: flex; gap: 6px; margin-bottom: 22px; }
+.dock-preview-providers button { padding: 7px 12px; color: var(--surface-muted); border: 1px solid var(--surface-line); border-radius: 6px; font-size: 12px; }
+.dock-preview-providers .selected { background: var(--surface-selected); color: var(--surface-text); border-color: var(--surface-border); }
+.dock-font-preview-stage { overflow: auto; padding: 8px 0 15px; scrollbar-width: thin; }
+.dock-font-preview-stage > .docked-quota-panel { margin: 0 auto; box-shadow: none; }
+.dock-font-preview .dock-overview-header { cursor: default; }
+.dock-font-preview .dock-overview-actions { gap: 9px; color: var(--surface-muted); }
+.dock-preview-arrow { color: var(--surface-muted); font-size: 20px; }
