@@ -38,6 +38,8 @@ pub(crate) enum UpdatePhase {
 #[derive(Clone, Serialize)]
 pub(crate) struct UpdateProgress {
     version: String,
+    theme: String,
+    opacity: u8,
     #[serde(flatten)]
     phase: UpdatePhase,
 }
@@ -52,12 +54,8 @@ struct ProgressWindowState {
 pub(crate) struct UpdateProgressState(Mutex<ProgressWindowState>);
 
 impl UpdateProgressState {
-    fn publish(&self, version: &str, phase: UpdatePhase) {
+    fn publish(&self, progress: UpdateProgress) {
         if let Ok(mut state) = self.0.lock() {
-            let progress = UpdateProgress {
-                version: version.into(),
-                phase,
-            };
             if let Some(listener) = &state.listener {
                 let _ = listener.send(progress.clone());
             }
@@ -105,6 +103,9 @@ async fn show_progress_window(app: &AppHandle) -> Result<(), String> {
             .title("Agent Island 更新")
             .inner_size(440.0, 225.0)
             .min_inner_size(360.0, 205.0)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
             .maximizable(false)
             .closable(false)
             .center()
@@ -261,22 +262,33 @@ pub(crate) async fn install_update(
         .app_local_data_dir()
         .map_err(|_| "无法定位本地应用数据目录")?
         .join("local-updates");
-    let target_version = version.to_string();
-    let progress = app.state::<UpdateProgressState>();
-    progress.publish(&target_version, UpdatePhase::Preparing);
+    let report = {
+        let (theme, opacity) = {
+            let config = state.config.lock().map_err(|_| "配置不可用")?;
+            (config.settings.theme.clone(), config.settings.opacity)
+        };
+        let app = app.clone();
+        let version = version.to_string();
+        move |phase| {
+            app.state::<UpdateProgressState>().publish(UpdateProgress {
+                version: version.clone(),
+                theme: theme.clone(),
+                opacity,
+                phase,
+            });
+        }
+    };
+    report(UpdatePhase::Preparing);
 
     let result: Result<(), String> = async {
         show_progress_window(&app).await?;
-        let worker_app = app.clone();
-        let worker_version = target_version.clone();
+        let worker_report = report.clone();
         let (staging, locked_installer) = tauri::async_runtime::spawn_blocking(move || {
-            let progress = worker_app.state::<UpdateProgressState>();
-            let report = |phase| progress.publish(&worker_version, phase);
-            prepare_installer(&version, &staging_root, &report, stage)
+            prepare_installer(&version, &staging_root, &worker_report, stage)
         })
         .await
         .map_err(|_| "无法准备更新安装包")??;
-        progress.publish(&target_version, UpdatePhase::Installing);
+        report(UpdatePhase::Installing);
         let _plug_idle = crate::mijia_power::POWER_READ.lock().await;
         state.peripherals.stop();
         std::process::Command::new(staging.path().join("setup.exe"))
@@ -292,12 +304,9 @@ pub(crate) async fn install_update(
     }
     .await;
     if let Err(error) = &result {
-        progress.publish(
-            &target_version,
-            UpdatePhase::Failed {
-                message: error.clone(),
-            },
-        );
+        report(UpdatePhase::Failed {
+            message: error.clone(),
+        });
         if let Some(window) = app.get_webview_window(PROGRESS_WINDOW) {
             let _ = window.set_closable(true);
         }

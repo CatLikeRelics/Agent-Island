@@ -29,6 +29,7 @@ if (usageStatsView) {
   document.title = '外设电量 · Agent Island'
   createApp(PeripheralSettings).mount('#app')
 } else if (updateProgressView) {
+  document.documentElement.classList.add('update-progress-mode')
   document.title = 'Agent Island 更新'
   createApp(UpdateProgressView).mount('#app')
 } else {

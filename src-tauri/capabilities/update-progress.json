@@ -3,5 +3,5 @@
   "identifier": "update-progress",
   "description": "Standalone update progress window",
   "windows": ["update-progress"],
-  "permissions": ["update-progress-commands", "core:window:allow-close"]
+  "permissions": ["update-progress-commands", "core:window:allow-close", "core:window:allow-start-dragging"]
 }
