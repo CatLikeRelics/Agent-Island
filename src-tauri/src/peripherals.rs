@@ -4,7 +4,7 @@ use std::{
     collections::BTreeMap, io::{BufRead, BufReader, Read}, path::{Path, PathBuf},
     process::{Child, Command, Stdio}, sync::{Arc, Mutex}, time::Duration,
 };
-use tauri::{path::BaseDirectory, AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, Window};
+use tauri::{path::BaseDirectory, AppHandle, Manager, State, WebviewUrl, Window};
 
 const LABEL: &str = "peripherals";
 
@@ -19,7 +19,7 @@ pub async fn peripherals_open(app: AppHandle) -> Result<(), String> {
                 window.show()?;
                 return window.set_focus();
             }
-            WebviewWindowBuilder::new(&handle, LABEL, WebviewUrl::App("index.html?view=peripherals".into()))
+            crate::native::main_owned_window(&handle, LABEL, WebviewUrl::App("index.html?view=peripherals".into()))?
                 .title("Agent Island · 外设电量")
                 .inner_size(680.0, 680.0)
                 .min_inner_size(400.0, 430.0)

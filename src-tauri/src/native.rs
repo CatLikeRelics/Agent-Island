@@ -4,6 +4,19 @@ use tauri::menu::ContextMenu;
 use crate::config::AppState;
 use std::sync::atomic::Ordering;
 
+pub(crate) fn main_owned_window<'a>(
+    app: &'a tauri::AppHandle,
+    label: &str,
+    url: tauri::WebviewUrl,
+) -> tauri::Result<tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>> {
+    let builder = tauri::WebviewWindowBuilder::new(app, label, url).focused(true);
+    #[cfg(windows)]
+    if let Some(main) = app.get_webview_window("main") {
+        return builder.owner(&main);
+    }
+    Ok(builder)
+}
+
 #[derive(Serialize)] #[serde(rename_all = "camelCase")]
 pub struct Pointer { pub x: i32, pub y: i32, pub down: bool, pub window_x: i32, pub window_y: i32, pub scale: f64, pub fullscreen: bool }
 #[tauri::command]

@@ -6,7 +6,7 @@ use crate::{
     quota_refresh::{self, Refresh},
 };
 use serde::{Deserialize, Serialize};
-use tauri::{Manager, State, WebviewUrl, WebviewWindowBuilder, Window};
+use tauri::{Manager, State, WebviewUrl, Window};
 use tauri_runtime::ResizeDirection;
 
 const LABEL: &str = "usage-stats";
@@ -25,7 +25,7 @@ pub async fn usage_stats_open(app: tauri::AppHandle) -> Result<(), String> {
                 window.show()?;
                 return window.set_focus();
             }
-            WebviewWindowBuilder::new(&handle, LABEL, WebviewUrl::App("index.html?view=usage-stats".into()))
+            crate::native::main_owned_window(&handle, LABEL, WebviewUrl::App("index.html?view=usage-stats".into()))?
                 .title("Agent Island · 模型调用统计")
                 .inner_size(940.0, 690.0)
                 .min_inner_size(520.0, 400.0)
@@ -34,7 +34,6 @@ pub async fn usage_stats_open(app: tauri::AppHandle) -> Result<(), String> {
                 .shadow(false)
                 .resizable(true)
                 .visible(true)
-                .focused(true)
                 .center()
                 .build()?;
             Ok(())

@@ -9,9 +9,7 @@ use std::{
     path::Path,
     sync::Mutex,
 };
-use tauri::{
-    ipc::Channel, AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-};
+use tauri::{ipc::Channel, AppHandle, Manager, State, WebviewUrl, WebviewWindow};
 
 const PUBLIC_KEY: Option<&str> = option_env!("AGENT_ISLAND_UPDATE_PUBLIC_KEY");
 const PROGRESS_WINDOW: &str = "update-progress";
@@ -95,11 +93,11 @@ async fn show_progress_window(app: &AppHandle) -> Result<(), String> {
                 window.show()?;
                 return window.set_focus();
             }
-            WebviewWindowBuilder::new(
+            crate::native::main_owned_window(
                 &handle,
                 PROGRESS_WINDOW,
                 WebviewUrl::App("index.html?view=update-progress".into()),
-            )
+            )?
             .title("Agent Island 更新")
             .inner_size(440.0, 225.0)
             .min_inner_size(360.0, 205.0)
