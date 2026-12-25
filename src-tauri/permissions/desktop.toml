@@ -10,6 +10,7 @@ commands.allow = [
   "native_bounds", "native_cursor_events", "native_show", "native_context_menu",
   "usage_stats_open", "peripherals_open",
   "local_update_settings", "local_update_choose_directory", "local_update_check", "local_update_install",
+  "github_update_settings", "github_update_check", "github_update_install",
 ]
 
 [[permission]]

@@ -9,6 +9,7 @@ mod mail_watch;
 mod mijia_power;
 mod links;
 mod local_update;
+mod github_update;
 mod fullscreen;
 mod model;
 mod native;
@@ -234,7 +235,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_autostart::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![desktop_bootstrap, settings_save, dock_save, codex_config_save, codex_retest, deepseek_key_save, deepseek_key_delete, quota_refresh, mijia_power::mijia_power_read, mijia_power::mijia_power_configure, mijia_power::mijia_power_diagnostics, mail_test, mail_save, mail_delete, mail_refresh, mail_set_read, mail_mark_all_read, backup::backup_summary, backup::backup_export, backup::backup_pick, backup::backup_preview, backup::backup_apply, backup::backup_cancel, links::open_mail_link, native::native_mail_mode, native::native_auto_hide, native::native_pointer, native::native_bounds, native::native_cursor_events, native::native_show, native::native_context_menu, usage_stats::usage_stats_open, usage_stats::usage_stats_read, usage_stats::usage_stats_appearance, usage_stats::usage_stats_window_action, peripherals::peripherals_open, peripherals::peripherals_window_action, peripherals::peripherals_state, peripherals::peripherals_display_save, peripherals::peripherals_device_save, local_update::local_update_settings, local_update::local_update_choose_directory, local_update::local_update_check, local_update::local_update_install])
+        .invoke_handler(tauri::generate_handler![desktop_bootstrap, settings_save, dock_save, codex_config_save, codex_retest, deepseek_key_save, deepseek_key_delete, quota_refresh, mijia_power::mijia_power_read, mijia_power::mijia_power_configure, mijia_power::mijia_power_diagnostics, mail_test, mail_save, mail_delete, mail_refresh, mail_set_read, mail_mark_all_read, backup::backup_summary, backup::backup_export, backup::backup_pick, backup::backup_preview, backup::backup_apply, backup::backup_cancel, links::open_mail_link, native::native_mail_mode, native::native_auto_hide, native::native_pointer, native::native_bounds, native::native_cursor_events, native::native_show, native::native_context_menu, usage_stats::usage_stats_open, usage_stats::usage_stats_read, usage_stats::usage_stats_appearance, usage_stats::usage_stats_window_action, peripherals::peripherals_open, peripherals::peripherals_window_action, peripherals::peripherals_state, peripherals::peripherals_display_save, peripherals::peripherals_device_save, local_update::local_update_settings, local_update::local_update_choose_directory, local_update::local_update_check, local_update::local_update_install, github_update::github_update_settings, github_update::github_update_check, github_update::github_update_install])
         .setup(|app| {
             let path = app.path().app_data_dir()?.join("config.json"); let state = AppState::new(path);
             let always_on_top = state.config.lock().unwrap().settings.always_on_top;

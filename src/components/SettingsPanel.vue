@@ -8,6 +8,7 @@ import ProviderIcon from './ProviderIcon.vue'
 import DetailTriggerControl from './DetailTriggerControl.vue'
 import MijiaPlugSettings from './MijiaPlugSettings.vue'
 import LocalUpdateSettings from './LocalUpdateSettings.vue'
+import GitHubUpdateSettings from './GitHubUpdateSettings.vue'
 import { useMailStore } from '../stores/mail'
 import { desktopState, errorText, invoke, isDesktop, type CodexReport } from '../desktop/bridge'
 
@@ -126,6 +127,7 @@ onBeforeUnmount(() => clearTimeout(appliedTimer))
     </section>
     <section v-if="isDesktop" class="settings-section"><MijiaPlugSettings /></section>
     <section v-if="isDesktop" class="settings-section"><LocalUpdateSettings /></section>
+    <section v-if="isDesktop" class="settings-section"><GitHubUpdateSettings /></section>
     <section v-if="isDesktop" class="settings-section">
       <button class="connection-row" :disabled="connecting" @click="openBackup"><AppIcon name="key" :size="20" /><span>备份与迁移<small>加密导出设置、密钥和邮箱账号</small></span><AppIcon name="chevron" :size="14" /></button>
     </section>

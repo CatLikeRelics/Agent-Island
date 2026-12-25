@@ -94,7 +94,7 @@ fn decode_signature_text(encoded: &str) -> Result<String, String> {
         .ok_or_else(|| "签名编码无效".into())
 }
 
-fn public_key() -> Result<PublicKey, String> {
+pub(crate) fn public_key() -> Result<PublicKey, String> {
     if !cfg!(all(windows, target_arch = "x86_64")) {
         return Err("本地更新仅支持 Windows x64".into());
     }
@@ -107,7 +107,7 @@ struct Candidate {
     installer: PathBuf,
 }
 
-fn installer_name(version: &Version) -> String {
+pub(crate) fn installer_name(version: &Version) -> String {
     format!("Agent-Island_{version}_x64-setup.exe")
 }
 
@@ -140,12 +140,18 @@ fn newest_candidate(directory: &Path, current: &Version) -> Result<Option<Candid
 fn read_signature(candidate: &Candidate) -> Result<Signature, String> {
     let file = File::open(candidate.installer.with_extension("exe.sig"))
         .map_err(|_| format!("版本 {} 的安装包缺少可读取的签名文件", candidate.version))?;
+    parse_signature(file)
+}
+
+pub(crate) const MAX_SIGNATURE_BYTES: u64 = 64 * 1024;
+
+pub(crate) fn parse_signature(input: impl Read) -> Result<Signature, String> {
     let mut encoded = String::new();
-    const MAX_BYTES: u64 = 64 * 1024;
-    file.take(MAX_BYTES + 1)
+    input
+        .take(MAX_SIGNATURE_BYTES + 1)
         .read_to_string(&mut encoded)
         .map_err(|_| "无法读取安装包签名")?;
-    if encoded.len() as u64 > MAX_BYTES {
+    if encoded.len() as u64 > MAX_SIGNATURE_BYTES {
         return Err("安装包签名文件过大".into());
     }
     Signature::decode(&decode_signature_text(&encoded)?).map_err(|_| "安装包签名格式无效".into())
@@ -162,7 +168,7 @@ fn verify_installer(
         .split('\t')
         .find_map(|field| field.strip_prefix("version:"));
     if signed_version != Some(version.to_string().as_str()) {
-        return Err(format!("安装包签名中的版本号与目录版本 {version} 不一致"));
+        return Err(format!("安装包签名中的版本号与更新版本 {version} 不一致"));
     }
     let verify_error = || format!("版本 {version} 的安装包签名校验失败，请重新打包");
     let mut verifier = key.verify_stream(signature).map_err(|_| verify_error())?;
@@ -202,14 +208,14 @@ pub async fn local_update_check(
 
 #[cfg(windows)]
 fn prepare_installer(
-    candidate: &Candidate,
+    version: &Version,
     staging_root: &Path,
-    key: &PublicKey,
+    stage: impl FnOnce(&Version, &Path) -> Result<Signature, String>,
 ) -> Result<(tempfile::TempDir, File), String> {
     use std::os::windows::fs::OpenOptionsExt;
     use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
 
-    let signature = read_signature(candidate)?;
+    let key = public_key()?;
     fs::create_dir_all(staging_root).map_err(|_| "无法创建更新缓存目录")?;
     if let Ok(entries) = fs::read_dir(staging_root) {
         for entry in entries.flatten() {
@@ -236,10 +242,7 @@ fn prepare_installer(
         .tempdir_in(staging_root)
         .map_err(|_| "无法创建更新暂存目录")?;
     let staged_path = staging.path().join("setup.exe");
-    let mut source = File::open(&candidate.installer).map_err(|_| "无法读取安装包")?;
-    let mut target = File::create_new(&staged_path).map_err(|_| "无法暂存安装包")?;
-    std::io::copy(&mut source, &mut target).map_err(|_| "无法复制安装包，请检查磁盘空间")?;
-    drop(target);
+    let signature = stage(version, &staged_path)?;
 
     // Keep Windows' write/delete sharing disabled from verification through process creation.
     let lock = fs::OpenOptions::new()
@@ -248,9 +251,9 @@ fn prepare_installer(
         .open(&staged_path)
         .map_err(|_| "无法锁定已暂存的安装包")?;
     verify_installer(
-        key,
+        &key,
         &signature,
-        &candidate.version,
+        version,
         lock.try_clone().map_err(|_| "无法读取暂存安装包")?,
     )?;
     Ok((staging, lock))
@@ -264,51 +267,66 @@ pub async fn local_update_install(
 ) -> Result<(), String> {
     #[cfg(windows)]
     {
-        use std::process::Command;
-
-        let mut started = state
-            .local_update_install
-            .try_lock()
-            .map_err(|_| "正在准备安装更新")?;
-        if *started {
-            return Err("更新安装程序已经启动".into());
-        }
-        let version = Version::parse(&version).map_err(|_| "无效的更新版本号")?;
-        if !version.cmp_precedence(&app.package_info().version).is_gt() {
-            return Err("请选择比当前版本更新的安装包".into());
-        }
         let directory = selected_directory(&state)?;
-        let staging_root = app
-            .path()
-            .app_local_data_dir()
-            .map_err(|_| "无法定位本地应用数据目录")?
-            .join("local-updates");
-        let (staging, locked_installer) = tauri::async_runtime::spawn_blocking(move || {
-            let key = public_key()?;
-            let candidate = candidate(&directory.join(version.to_string()), version)
+        install_update(app, &state, &version, move |version, staged_path| {
+            let candidate = candidate(&directory.join(version.to_string()), version.clone())
                 .ok_or("找不到该版本的安装包，请重新检查")?;
-            prepare_installer(&candidate, &staging_root, &key)
+            let signature = read_signature(&candidate)?;
+            let mut source = File::open(&candidate.installer).map_err(|_| "无法读取安装包")?;
+            let mut target = File::create_new(staged_path).map_err(|_| "无法暂存安装包")?;
+            std::io::copy(&mut source, &mut target)
+                .map_err(|_| "无法复制安装包，请检查磁盘空间")?;
+            Ok(signature)
         })
         .await
-        .map_err(|_| "无法准备本地更新安装包")??;
-        let _plug_idle = crate::mijia_power::POWER_READ.lock().await;
-        state.peripherals.stop();
-        Command::new(staging.path().join("setup.exe"))
-            .args(["/P", "/UPDATE", "/R"])
-            .current_dir(staging.path())
-            .spawn()
-            .map_err(|error| format!("无法启动更新安装程序：{error}"))?;
-        drop(locked_installer);
-        let _ = staging.keep();
-        *started = true;
-        app.exit(0);
-        Ok(())
     }
     #[cfg(not(windows))]
     {
         let _ = (app, state, version);
         Err("本地更新仅支持 Windows 桌面版".into())
     }
+}
+
+#[cfg(windows)]
+pub(crate) async fn install_update(
+    app: AppHandle,
+    state: &AppState,
+    version: &str,
+    stage: impl FnOnce(&Version, &Path) -> Result<Signature, String> + Send + 'static,
+) -> Result<(), String> {
+    let mut started = state
+        .local_update_install
+        .try_lock()
+        .map_err(|_| "正在准备安装更新")?;
+    if *started {
+        return Err("更新安装程序已经启动".into());
+    }
+    let version = Version::parse(version).map_err(|_| "无效的更新版本号")?;
+    if !version.cmp_precedence(&app.package_info().version).is_gt() {
+        return Err("请选择比当前版本更新的安装包".into());
+    }
+    let staging_root = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|_| "无法定位本地应用数据目录")?
+        .join("local-updates");
+    let (staging, locked_installer) = tauri::async_runtime::spawn_blocking(move || {
+        prepare_installer(&version, &staging_root, stage)
+    })
+    .await
+    .map_err(|_| "无法准备更新安装包")??;
+    let _plug_idle = crate::mijia_power::POWER_READ.lock().await;
+    state.peripherals.stop();
+    std::process::Command::new(staging.path().join("setup.exe"))
+        .args(["/P", "/UPDATE", "/R"])
+        .current_dir(staging.path())
+        .spawn()
+        .map_err(|error| format!("无法启动更新安装程序：{error}"))?;
+    drop(locked_installer);
+    let _ = staging.keep();
+    *started = true;
+    app.exit(0);
+    Ok(())
 }
 
 #[cfg(test)]

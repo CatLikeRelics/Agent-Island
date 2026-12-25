@@ -1,6 +1,6 @@
 [package]
 name = "agent-island"
-version = "0.4.16"
+version = "0.4.18"
 description = "Agent quota and mailbox desktop island"
 authors = ["LazyCat"]
 edition = "2021"

@@ -47,6 +47,12 @@ Windows 安装包随应用分发独立的 Python 和 `python-miio`，安装后�
 
 首次打包使用 `%LOCALAPPDATA%\AgentIsland\ReleaseSigning\agent-island.key` 及其 `.pub` 文件，后续打包沿用这对密钥。请安全备份密钥对；既有客户端只信任首次安装包内置的公钥。已有密钥可通过 `AGENT_ISLAND_SIGNING_KEY_PATH` 指定私钥文件，旁边需有同名 `.pub` 文件。加密私钥可通过 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` 提供密码。
 
+### GitHub 更新
+
+从 `0.4.18` 起，「设置 → GitHub 更新」可以检查 [`CatLikeRelics/Agent-Island` 的正式 Release](https://github.com/CatLikeRelics/Agent-Island/releases)。找到新版后，点击「下载并重启安装」，应用从公开仓库下载附件并用内置公钥验签，再执行覆盖安装。整个过程无需登录 GitHub。
+
+每次发布先提高版本号并运行 `desktop:build`，沿用现有签名密钥。在 GitHub 创建对应的 `v<版本号>` 正式 Release，同时上传 Windows x64 安装包和同名的 `.exe.sig`。从 `0.4.17` 首次启用此功能，可以先通过本地更新安装 `0.4.18`。
+
 从托盘菜单的「外设电量」或灵动窗详情中的鼠标图标打开独立窗口，设置任务栏位置、设备名称、显示开关和每台设备的颜色。 [兼容型号与验证记录](modules/csharp-helper/README.md)
 
 - 主窗口透明、无边框、可置顶。空白透明区域不拦截鼠标；顶部／左右吸附，底部保持自由悬浮。窗口位置以物理中心保存，按显示器工作区与 DPI 定位。
