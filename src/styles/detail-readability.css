@@ -20,8 +20,11 @@
 .detail-panel .balance-breakdown div > span { color: var(--surface-muted); }
 .detail-panel .legend-top,
 .detail-panel .balance-label,
-.detail-panel .detail-footer nav button,
 .detail-panel .status-banner { font-size: var(--detail-font-body); }
+.detail-panel .detail-footer nav { --detail-nav-font-limit: 7cqi; }
+.detail-panel .detail-footer nav:has(> button:nth-child(4)) { --detail-nav-font-limit: 4.3cqi; }
+.detail-panel .detail-footer nav:has(> button:nth-child(5)) { --detail-nav-font-limit: 4.1cqi; }
+.detail-panel .detail-footer nav button { font-size: min(var(--detail-font-body), max(11px, var(--detail-nav-font-limit))); }
 .detail-panel .legend-top strong { font-size: var(--detail-font-value); }
 .detail-panel .ring-center-label { font-size: var(--detail-font-ring-label, 10px); }
 .detail-panel .balance-amount { font-size: var(--detail-font-balance, 34px); }
@@ -76,7 +79,6 @@
 .detail-panel .floating-mail-content .mail-page-empty > button { font-size: var(--detail-font-body); }
 .detail-panel .floating-mail-content .mail-page-empty strong { font-size: var(--detail-font-heading); }
 @media (max-width: 360px) {
-  .detail-panel .detail-footer-brand { display: none; }
   .detail-panel .codex-quota-body { gap: 12px; }
   .detail-panel .codex-quota-body > .quota-ring { width: 100px; height: 100px; }
 }

@@ -177,12 +177,39 @@ h1 > span { color: #8e968f; font-weight: 380; }
 .balance-breakdown div > span { font-size: 9px; color: var(--surface-faint); }
 .balance-breakdown strong { font-size: 10px; font-weight: 450; color: var(--surface-muted); font-variant-numeric: tabular-nums; }
 .breakdown-divider { height: 10px; width: 1px; background: var(--surface-line); }
-.detail-footer { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px; border-top: 1px solid var(--surface-line); flex-shrink: 0; background: var(--surface-inset); }
-.detail-footer nav { display: flex; gap: 4px; }
-.detail-footer nav button { display: inline-flex; align-items: center; gap: 6px; color: var(--surface-faint); font-size: 10px; border-radius: 6px; padding: 6px 9px; }
+.detail-footer {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--surface-line);
+  flex-shrink: 0;
+  background: var(--surface-inset);
+}
+.detail-footer nav { display: flex; min-width: 0; gap: clamp(3px, 1cqi, 4px); overflow-x: auto; scrollbar-width: thin; }
+.detail-footer nav button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: clamp(4px, 1.4cqi, 6px);
+  padding: 6px clamp(4px, 1.6cqi, 9px);
+  border-radius: 6px;
+  color: var(--surface-faint);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.detail-footer nav button svg { flex: none; }
+.detail-footer:has(nav > button:nth-child(5)) nav { flex: 1; }
+.detail-footer:has(nav > button:nth-child(5)) nav button { flex: 1 0 auto; justify-content: center; }
 .detail-footer nav button:hover { color: var(--surface-text); background: var(--surface-raised); }
 .detail-footer nav button.selected { color: var(--surface-text); background: var(--surface-selected); }
-.detail-footer-brand { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); color: var(--surface-faint); font-size: 7px; letter-spacing: .06em; opacity: .75; }
+.detail-footer-brand { display: flex; flex: none; align-items: center; gap: 6px; font-family: var(--font-mono); color: var(--surface-faint); font-size: 7px; letter-spacing: .06em; white-space: nowrap; opacity: .75; }
+.detail-footer:has(nav > button:nth-child(5)) .detail-footer-brand { display: none; }
+@container (max-width: 350px) {
+  .detail-footer-brand { display: none; }
+}
 .detail-footer-brand i { width: 3px; height: 3px; border-radius: 50%; background: var(--quota-week); opacity: .7; }
 .spinning svg { animation: spin 1s linear infinite; }
 
