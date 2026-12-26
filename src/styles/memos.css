@@ -96,7 +96,7 @@ html.memo-window-mode, .memo-window-mode body, .memo-window-mode #app { margin: 
 .memo-editor-scroll .tiptap li[data-type="taskItem"] { display: flex; align-items: baseline; gap: 8px; }
 .memo-editor-scroll .tiptap li[data-type="taskItem"] > div { flex: 1; min-width: 0; }
 .memo-editor-scroll .tiptap input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
-.memo-editor-scroll .tiptap a { color: var(--quota-five-hour); text-decoration: underline; }
+.memo-editor-scroll .tiptap a { color: var(--quota-five-hour); text-decoration: underline; cursor: pointer; }
 .memo-editor-empty { display: grid; place-items: center; align-content: center; gap: 14px; min-height: 0; height: 100%; color: var(--surface-muted); text-align: center; }
 .memo-library-feedback { display: flex; align-items: center; gap: 12px; padding: 7px 18px; color: var(--color-danger); background: var(--surface-inset); font-size: 13px; }
 .memo-library-feedback button { text-decoration: underline; }
@@ -109,6 +109,7 @@ html.memo-window-mode, .memo-window-mode body, .memo-window-mode #app { margin: 
 }
 
 .memo-link-form { display: flex; align-items: center; flex: none; gap: 7px; padding: 6px 0; font-size: 13px; }
+.memo-link-error { padding: 4px 0; color: var(--color-danger); font-size: 12px; }
 .memo-link-form input { flex: 1; min-width: 0; color: var(--surface-text); background: var(--surface-inset); border: 1px solid var(--surface-border); border-radius: 6px; padding: 6px 8px; }
 
 .memo-note-menu {
