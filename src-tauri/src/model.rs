@@ -74,10 +74,11 @@ pub struct Settings {
     pub auto_collapse: bool,
     pub autostart: bool,
     pub hide_in_fullscreen: bool,
+    pub memo_enabled: bool,
     pub opacity: u8,
 }
 impl Default for Settings {
-    fn default() -> Self { Self { theme: "glass".into(), detail_trigger: "hover".into(), refresh_seconds: 60, mail_refresh_seconds: 60, always_on_top: true, auto_collapse: true, autostart: false, hide_in_fullscreen: true, opacity: 94, display: DisplaySettings::default() } }
+    fn default() -> Self { Self { theme: "glass".into(), detail_trigger: "hover".into(), refresh_seconds: 60, mail_refresh_seconds: 60, always_on_top: true, auto_collapse: true, autostart: false, hide_in_fullscreen: true, memo_enabled: false, opacity: 94, display: DisplaySettings::default() } }
 }
 impl Settings {
     pub fn validate(&self) -> Result<(), String> {

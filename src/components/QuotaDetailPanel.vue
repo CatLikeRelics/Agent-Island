@@ -8,6 +8,7 @@ import ProviderIcon from './ProviderIcon.vue'
 import QuotaRing from './QuotaRing.vue'
 import SettingsPanel from './SettingsPanel.vue'
 import MailPage from './MailPage.vue'
+import MemoIslandPage from './MemoIslandPage.vue'
 import MijiaPowerPage from './MijiaPowerPage.vue'
 import { isDesktop, mijiaPlug } from '../desktop/bridge'
 import { useUsageStatsEntry } from '../composables/useUsageStatsEntry'
@@ -17,13 +18,14 @@ const store = usePreviewStore()
 const { opening: usageOpening, entryError: usageEntryError, open: openUsageStats } = useUsageStatsEntry()
 const panel = ref<HTMLElement>()
 const power = useMijiaPowerStore()
+const isMemo = computed(() => store.activeTab === 'memo')
 const isPower = computed(() => store.activeTab === 'power')
 const mailHeight = ref<number>()
 watch(() => store.activeTab, tab => {
   // Read the previous tab before Vue replaces its content. Hidden/direct opens
   // fall back to the retained quota layout, so no arbitrary height is needed.
   const height = panel.value?.offsetHeight ? parseFloat(getComputedStyle(panel.value).height) : 0
-  mailHeight.value = tab === 'mail' && height > 0 ? height : undefined
+  mailHeight.value = (tab === 'mail' || tab === 'memo') && height > 0 ? height : undefined
 })
 const week = computed(() => findPeriod(store.codex.periods, 'week'))
 const fiveHour = computed(() => store.codex.periods.some((period) => period.key === 'fiveHour') ? findPeriod(store.codex.periods, 'fiveHour') : undefined)
@@ -41,15 +43,15 @@ const banner = computed(() => store.scenario === 'error' ? '连接暂时中断�
 </script>
 
 <template>
-  <section id="quota-detail" ref="panel" class="detail-panel product-surface" :class="{ 'settings-active': store.activeTab === 'settings' }" :style="{ height: mailHeight ? mailHeight + 'px' : undefined }" :aria-label="store.activeTab === 'mail' ? '邮箱详情' : '额度详情'">
+  <section id="quota-detail" ref="panel" class="detail-panel product-surface" :class="{ 'settings-active': store.activeTab === 'settings' }" :style="{ height: mailHeight ? mailHeight + 'px' : undefined }" :aria-label="isMemo ? '备忘录详情' : store.activeTab === 'mail' ? '邮箱详情' : '额度详情'">
     <header class="detail-header">
-      <div class="detail-heading"><span class="detail-brand-mark"><AppIcon :name="isPower ? 'plug' : store.activeTab === 'mail' ? 'mail' : 'sparkles'" :size="15" /></span><h2>{{ isPower ? '插座功率' : store.activeTab === 'quota' ? '额度概览' : store.activeTab === 'mail' ? '邮箱' : '偏好设置' }}</h2></div>
+      <div class="detail-heading"><span class="detail-brand-mark"><AppIcon :name="isMemo ? 'note' : isPower ? 'plug' : store.activeTab === 'mail' ? 'mail' : 'sparkles'" :size="15" /></span><h2>{{ isMemo ? '备忘录' : isPower ? '插座功率' : store.activeTab === 'quota' ? '额度概览' : store.activeTab === 'mail' ? '邮箱' : '偏好设置' }}</h2></div>
       <div class="detail-actions">
         <button class="icon-button usage-entry-button" :disabled="usageOpening" :aria-busy="usageOpening" aria-label="模型调用统计" title="模型调用统计" @click="openUsageStats"><AppIcon name="chart" :size="15" /></button>
         <PeripheralWindowButton />
         <button class="icon-button" :class="{ active: store.pinned }" :aria-label="store.pinned ? '取消固定详情' : '固定详情'" :aria-pressed="store.pinned" :title="store.pinned ? '取消固定' : '固定详情'" @click="store.pinned = !store.pinned"><AppIcon name="pin" :size="15" /></button>
         <button v-if="isPower" class="icon-button" :class="{ spinning: power.loading }" :disabled="power.loading || power.diagnosing" aria-label="刷新插座功率" title="刷新插座功率" @click="power.refresh"><AppIcon name="refresh" :size="15" /></button>
-        <button v-else class="icon-button" :class="{ spinning: store.isRefreshing }" :disabled="store.isRefreshing" aria-label="刷新额度" :title="isDesktop ? '刷新额度' : '刷新演示数据'" @click="store.refresh"><AppIcon name="refresh" :size="15" /></button>
+        <button v-else-if="!isMemo" class="icon-button" :class="{ spinning: store.isRefreshing }" :disabled="store.isRefreshing" aria-label="刷新额度" :title="isDesktop ? '刷新额度' : '刷新演示数据'" @click="store.refresh"><AppIcon name="refresh" :size="15" /></button>
         <span class="action-divider" />
         <button class="icon-button" :aria-label="store.settingsOpen ? '返回额度' : '关闭详情'" :title="store.settingsOpen ? '返回额度概览' : '收起详情'" @click="store.settingsOpen ? store.closeSettings() : store.detailOpen = false"><AppIcon :name="store.settingsOpen ? 'chevron' : 'close'" :size="16" /></button>
       </div>
@@ -89,10 +91,11 @@ const banner = computed(() => store.scenario === 'error' ? '连接暂时中断�
         </section>
       </div>
       <div v-if="store.activeTab === 'mail'" class="floating-mail-content"><p class="floating-mail-caption"><span>{{ isDesktop ? '全部邮件' : '演示邮件' }}</span><button @click="store.openSettings">管理邮箱账号<AppIcon name="chevron" :size="11" /></button></p><MailPage horizontal show-all /></div>
+      <MemoIslandPage v-else-if="isMemo && store.settings.memoEnabled" floating />
       <SettingsPanel v-else-if="store.activeTab === 'settings'" />
       <MijiaPowerPage v-else-if="isPower && store.detailOpen && mijiaPlug.enabled" />
     </div>
 
-    <footer class="detail-footer"><nav aria-label="详情导航"><button :class="{ selected: store.activeTab === 'quota' }" :aria-pressed="store.activeTab === 'quota'" @click="store.closeSettings()"><AppIcon name="chart" :size="15" />额度</button><button :class="{ selected: store.activeTab === 'mail' }" :aria-pressed="store.activeTab === 'mail'" @click="store.openMailbox"><AppIcon name="mail" :size="15" />邮箱</button><button v-if="mijiaPlug.enabled" :class="{ selected: isPower }" :aria-pressed="isPower" @click="store.closeSettings(); store.activeTab = 'power'"><AppIcon name="plug" :size="15" />插座</button><button :class="{ selected: store.activeTab === 'settings' }" :aria-pressed="store.activeTab === 'settings'" @click="store.openSettings"><AppIcon name="settings" :size="15" />设置</button></nav><span class="detail-footer-brand">AGENT ISLAND <i /></span></footer>
+    <footer class="detail-footer"><nav aria-label="详情导航"><button :class="{ selected: store.activeTab === 'quota' }" :aria-pressed="store.activeTab === 'quota'" @click="store.closeSettings()"><AppIcon name="chart" :size="15" />额度</button><button :class="{ selected: store.activeTab === 'mail' }" :aria-pressed="store.activeTab === 'mail'" @click="store.openMailbox"><AppIcon name="mail" :size="15" />邮箱</button><button v-if="mijiaPlug.enabled" :class="{ selected: isPower }" :aria-pressed="isPower" @click="store.closeSettings(); store.activeTab = 'power'"><AppIcon name="plug" :size="15" />插座</button><button v-if="store.settings.memoEnabled" :class="{ selected: isMemo }" :aria-pressed="isMemo" @click="store.closeSettings(); store.activeTab = 'memo'"><AppIcon name="note" :size="15" />备忘录</button><button :class="{ selected: store.activeTab === 'settings' }" :aria-pressed="store.activeTab === 'settings'" @click="store.openSettings"><AppIcon name="settings" :size="15" />设置</button></nav><span class="detail-footer-brand">AGENT ISLAND <i /></span></footer>
   </section>
 </template>

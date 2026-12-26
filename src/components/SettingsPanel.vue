@@ -23,6 +23,18 @@ const connectionFeedback = ref('')
 const codexSources = { manual: '手动路径', desktop: '正在运行的桌面组件', store: '微软商店', runtime: 'OpenAI 运行时', cli: 'Codex CLI' }
 const codexStages = { discovery: '查找组件', launch: '启动组件', protocol: '连接 App Server', login: '检查 ChatGPT 登录', quota: '查询额度' }
 const themes: Array<{ id: Theme; label: string }> = [{ id: 'glass', label: '玻璃' }, { id: 'dark', label: '深色' }, { id: 'light', label: '浅色' }, { id: 'gradient', label: '渐变' }]
+const memoSettingSaving = ref(false)
+async function toggleMemos() {
+  const enabled = !store.settings.memoEnabled
+  if (!isDesktop) { store.settings.memoEnabled = enabled; return }
+  memoSettingSaving.value = true
+  try {
+    await invoke('settings_save', { settings: { ...store.settings, memoEnabled: enabled } })
+    store.settings.memoEnabled = enabled
+    desktopState.settingsError = ''
+  } catch (error) { desktopState.settingsError = errorText(error) }
+  finally { memoSettingSaving.value = false }
+}
 let appliedTimer: ReturnType<typeof setTimeout> | undefined
 async function applySettings() {
   if (isDesktop) { try { await store.saveSettings() } catch { return } }
@@ -95,6 +107,10 @@ onBeforeUnmount(() => clearTimeout(appliedTimer))
       <div class="setting-row"><div><span>全屏时自动隐藏</span><small>游戏或其他应用全屏时隐藏，退出后恢复</small></div><button class="toggle" role="switch" :aria-checked="store.settings.hideInFullscreen" aria-label="全屏时自动隐藏" @click="store.settings.hideInFullscreen = !store.settings.hideInFullscreen"><span /></button></div>
       <label class="setting-row"><span>额度刷新</span><span class="select-wrap"><select v-model.number="store.settings.refreshSeconds" aria-label="额度刷新间隔"><option :value="30">每 30 秒</option><option :value="60">每 1 分钟</option><option :value="300">每 5 分钟</option><option :value="600">每 10 分钟</option></select><AppIcon name="down" :size="12" /></span></label>
       <label class="setting-row"><span>邮箱轮询<small>IDLE 实时监听的兜底刷新</small></span><span class="select-wrap"><select v-model.number="store.settings.mailRefreshSeconds" aria-label="邮箱刷新间隔"><option :value="30">每 30 秒</option><option :value="60">每 1 分钟</option><option :value="300">每 5 分钟</option><option :value="600">每 10 分钟</option></select><AppIcon name="down" :size="12" /></span></label>
+    </section>
+    <section class="settings-section">
+      <h3>备忘录</h3>
+      <div class="setting-row"><div><span>启用备忘录</span><small>在灵动窗中显示置顶和最近备忘录</small></div><button class="toggle" role="switch" :aria-checked="store.settings.memoEnabled" aria-label="启用备忘录" :disabled="memoSettingSaving" @click="toggleMemos"><span /></button></div>
     </section>
     <section class="settings-section connection-section">
       <h3>数据连接 <span>{{ isDesktop ? '本机与已配置的账户' : '当前使用演示数据' }}</span></h3>

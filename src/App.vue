@@ -7,6 +7,7 @@ import DesktopPreview from './components/DesktopPreview.vue'
 import PreviewControls from './components/PreviewControls.vue'
 import MailReader from './components/MailReader.vue'
 import MailAccountSettings from './components/MailAccountSettings.vue'
+import MemoPreviewDialog from './components/MemoPreviewDialog.vue'
 import DesktopApp from './components/DesktopApp.vue'
 import { isDesktop } from './desktop/bridge'
 import { displayStyles } from './utils/display'
@@ -40,7 +41,7 @@ const colors = [{ name: '周额度', value: '#83D9A0', token: '--quota-week' }, 
       </section>
     </main>
     <footer class="site-footer"><span>AGENT ISLAND <span class="footer-slash">/</span> 轻一点，专注一点。</span><span>CRAFTED FOR YOUR FLOW <span class="footer-orbit">✳</span></span></footer>
-    <MailReader /><MailAccountSettings />
+    <MailReader /><MailAccountSettings /><MemoPreviewDialog />
   </div>
   <DisplaySettingsDialog />
 </template>

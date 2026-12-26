@@ -6,6 +6,7 @@ import AppIcon from './AppIcon.vue'
 import DockedModelPage from './DockedModelPage.vue'
 import QuotaPagination from './QuotaPagination.vue'
 import MailPage from './MailPage.vue'
+import MemoIslandPage from './MemoIslandPage.vue'
 import MijiaPowerPage from './MijiaPowerPage.vue'
 import { useMailStore } from '../stores/mail'
 import { useMijiaPowerStore } from '../stores/mijiaPower'
@@ -18,6 +19,7 @@ const store = usePreviewStore()
 const mail = useMailStore()
 const { opening: usageOpening, entryError: usageEntryError, open: openUsageStats } = useUsageStatsEntry()
 const isMail = computed(() => store.activePage?.kind === 'mail')
+const isMemo = computed(() => store.activePage?.kind === 'memo')
 const isPower = computed(() => store.activePage?.kind === 'power')
 const power = useMijiaPowerStore()
 const refreshing = computed(() => isPower.value ? power.loading : isMail.value ? mail.refreshing : store.isRefreshing)
@@ -48,16 +50,16 @@ function handleArrowKey(event: KeyboardEvent) {
 </script>
 
 <template>
-  <section class="docked-quota-panel product-surface" :class="[`dock-${edge}`, horizontal ? 'layout-horizontal' : 'layout-vertical', { 'has-single-page': store.pages.length <= 1, 'has-notice': notice, 'is-mail-page': isMail }]" :aria-label="isMail ? '吸附邮箱概览' : '吸附额度概览'" tabindex="-1" @keydown="handleArrowKey">
+  <section class="docked-quota-panel product-surface" :class="[`dock-${edge}`, horizontal ? 'layout-horizontal' : 'layout-vertical', { 'has-single-page': store.pages.length <= 1, 'has-notice': notice, 'is-mail-page': isMail, 'is-memo-page': isMemo }]" :aria-label="isMemo ? '吸附备忘录' : isMail ? '吸附邮箱概览' : '吸附额度概览'" tabindex="-1" @keydown="handleArrowKey">
     <div class="dock-panel-layout">
     <header class="dock-overview-header" data-drag-handle @pointerdown="$emit('dragstart', $event)">
-      <div class="dock-overview-heading"><h2>{{ isPower ? '插座功率' : isMail ? '邮箱' : '额度概览' }}</h2><span v-if="!isPower" class="status-indicator" :class="status.tone" :title="status.text" role="status"><i /><span class="dock-status-text">{{ status.text }}</span></span></div>
-      <div class="dock-overview-actions"><button class="icon-button usage-entry-button" :disabled="usageOpening" :aria-busy="usageOpening" aria-label="模型调用统计" title="模型调用统计" @click="openUsageStats"><AppIcon name="chart" :size="12" /></button><button class="icon-button" :class="{ active: store.pinned }" :aria-label="store.pinned ? '取消固定详情' : '固定详情'" :aria-pressed="store.pinned" title="固定展开面板" @click="store.pinned = !store.pinned"><AppIcon name="pin" :size="12" /></button><button class="icon-button" :class="{ spinning: refreshing }" :disabled="refreshing || (isPower && power.diagnosing)" :aria-label="refreshLabel" :title="refreshLabel" @click="refresh"><AppIcon name="refresh" :size="14" /></button><button class="icon-button" aria-label="打开设置" title="设置" @click="store.openSettings"><AppIcon name="settings" :size="14" /></button><button class="icon-button dock-close" aria-label="收起额度概览" title="收起" @click="$emit('close')"><AppIcon name="close" :size="13" /></button></div>
+      <div class="dock-overview-heading"><h2>{{ isMemo ? '备忘录' : isPower ? '插座功率' : isMail ? '邮箱' : '额度概览' }}</h2><span v-if="!isPower && !isMemo" class="status-indicator" :class="status.tone" :title="status.text" role="status"><i /><span class="dock-status-text">{{ status.text }}</span></span></div>
+      <div class="dock-overview-actions"><button class="icon-button usage-entry-button" :disabled="usageOpening" :aria-busy="usageOpening" aria-label="模型调用统计" title="模型调用统计" @click="openUsageStats"><AppIcon name="chart" :size="12" /></button><button class="icon-button" :class="{ active: store.pinned }" :aria-label="store.pinned ? '取消固定详情' : '固定详情'" :aria-pressed="store.pinned" title="固定展开面板" @click="store.pinned = !store.pinned"><AppIcon name="pin" :size="12" /></button><button v-if="!isMemo" class="icon-button" :class="{ spinning: refreshing }" :disabled="refreshing || (isPower && power.diagnosing)" :aria-label="refreshLabel" :title="refreshLabel" @click="refresh"><AppIcon name="refresh" :size="14" /></button><button class="icon-button" aria-label="打开设置" title="设置" @click="store.openSettings"><AppIcon name="settings" :size="14" /></button><button class="icon-button dock-close" aria-label="收起详情" title="收起" @click="$emit('close')"><AppIcon name="close" :size="13" /></button></div>
     </header>
     <p v-if="usageEntryError" class="usage-entry-feedback" role="alert">{{ usageEntryError }}</p>
     <p v-if="notice" class="dock-notice" :class="status.tone" role="status">{{ notice }}</p>
     <div class="dock-page-viewport" aria-live="polite">
-      <Transition name="quota-page" mode="out-in"><MailPage v-if="isMail" key="mail" :horizontal="horizontal" :fit-available="!horizontal" /><MijiaPowerPage v-else-if="isPower" key="power" /><DockedModelPage v-else-if="store.activePage?.kind === 'quota'" :key="store.activePage.id" :page="store.activePage" /><p v-else class="dock-empty-page">暂无额度数据</p></Transition>
+      <Transition name="quota-page" mode="out-in"><MailPage v-if="isMail" key="mail" :horizontal="horizontal" :fit-available="!horizontal" /><MijiaPowerPage v-else-if="isPower" key="power" /><MemoIslandPage v-else-if="isMemo" key="memo" :horizontal="horizontal" /><DockedModelPage v-else-if="store.activePage?.kind === 'quota'" :key="store.activePage.id" :page="store.activePage" /><p v-else class="dock-empty-page">暂无额度数据</p></Transition>
     </div>
     <QuotaPagination :pages="store.pages" :active-id="store.activePageId" :horizontal="horizontal" @previous="store.stepPage(-1)" @next="store.stepPage(1)" @select="store.selectPage" />
     </div>

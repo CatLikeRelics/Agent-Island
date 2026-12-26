@@ -1,6 +1,11 @@
 <script setup lang="ts">
 withDefaults(defineProps<{ name: string; size?: number }>(), { size: 18 })
 const paths: Record<string, string> = {
+  note: 'M5 3h9l5 5v13H5V3Zm9 0v6h5M8 13h8m-8 4h6',
+  search: 'M16 16l4 4m-2-9a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1',
+  checkbox: 'M4 4h16v16H4V4Zm4 8 3 3 5-6',
+  link: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
   plug: 'M8 3v5m8-5v5M6 8h12v4a6 6 0 0 1-12 0V8Zm6 10v3',
   bolt: 'M15 2 4 14h7l-2 8 11-12h-7l2-8Z',
   mail: 'M3 5h18v14H3V5Zm0 1 9 7 9-7',

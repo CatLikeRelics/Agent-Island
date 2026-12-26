@@ -1,4 +1,4 @@
-import { createApp } from 'vue'
+import { createApp, defineAsyncComponent } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import UsageStatsView from './components/UsageStatsView.vue'
@@ -13,6 +13,7 @@ import './styles/detail-readability.css'
 import './styles/display-settings.css'
 import './styles/docked-typography.css'
 import './styles/usage-stats.css'
+import './styles/memos.css'
 import { isDesktop } from './desktop/bridge'
 
 // The native statistics window loads the same bundle with ?view=usage-stats and
@@ -20,7 +21,13 @@ import { isDesktop } from './desktop/bridge'
 const usageStatsView = new URLSearchParams(window.location.search).get('view') === 'usage-stats'
 const peripheralsView = new URLSearchParams(window.location.search).get('view') === 'peripherals'
 const updateProgressView = new URLSearchParams(window.location.search).get('view') === 'update-progress'
-if (usageStatsView) {
+const memosView = new URLSearchParams(window.location.search).get('view') === 'memos'
+if (memosView && isDesktop) {
+  document.documentElement.classList.add('memo-window-mode')
+  document.title = '备忘录 · Agent Island'
+  const MemoLibrary = defineAsyncComponent(() => import('./components/MemoLibrary.vue'))
+  createApp(MemoLibrary, { standalone: true }).use(createPinia()).mount('#app')
+} else if (usageStatsView) {
   document.documentElement.classList.add('usage-stats-mode')
   document.title = '模型调用统计 · Agent Island'
   createApp(UsageStatsView).mount('#app')

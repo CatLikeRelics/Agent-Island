@@ -1,7 +1,7 @@
 {
   "name": "agent-island",
   "private": true,
-  "version": "0.4.26",
+  "version": "0.4.27",
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "scripts": {
@@ -19,6 +19,12 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.4",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extension-task-item": "^3.35.3",
+    "@tiptap/extension-task-list": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "@tiptap/vue-3": "^3.35.3",
     "dompurify": "^3.4.17",
     "pinia": "^3.0.3",
     "vue": "^3.5.22"

@@ -23,7 +23,7 @@ async function updateMaximized() {
   }
 }
 const resized = ref<MailRect>()
-const preferredSize = computed(() => props.variant === 'display-settings-dialog' ? { width: 1120, height: 870 } : props.variant === 'mail-reader' ? mailWindowSize(normalizeDisplaySettings(preview.settings.display).mailWindow) : { width: 900, height: 600 })
+const preferredSize = computed(() => props.variant === 'display-settings-dialog' ? { width: 1120, height: 870 } : props.variant === 'memo-preview-dialog' ? { width: 1120, height: 740 } : props.variant === 'mail-reader' ? mailWindowSize(normalizeDisplaySettings(preview.settings.display).mailWindow) : { width: 900, height: 600 })
 watch(preferredSize, () => { resized.value = undefined })
 const directions: MailResizeDirection[] = ['North', 'NorthEast', 'East', 'SouthEast', 'South', 'SouthWest', 'West', 'NorthWest']
 let resizing: { direction: MailResizeDirection; x: number; y: number; rect: MailRect } | undefined

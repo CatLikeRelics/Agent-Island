@@ -5,7 +5,7 @@ export type PreviewScenario = 'normal' | 'low' | 'depleted' | 'refreshing' | 'st
 export type QuotaShape = 'dual' | 'single' | 'missing'
 export type QuotaStatus = 'ready' | 'refreshing' | 'stale' | 'error'
 export type ProviderId = 'codex' | 'deepseek'
-export type IslandPageId = ProviderId | 'mail' | 'power'
+export type IslandPageId = ProviderId | 'mail' | 'power' | 'memo'
 export type PageScope = 'all' | IslandPageId
 
 export interface PeriodQuota {
@@ -47,7 +47,7 @@ export interface QuotaPage {
   snapshot: QuotaSnapshot
 }
 
-export type IslandPage = (QuotaPage & { kind: 'quota' }) | { id: 'mail'; title: string; kind: 'mail' } | { id: 'power'; title: string; kind: 'power' }
+export type IslandPage = (QuotaPage & { kind: 'quota' }) | { id: 'mail'; title: string; kind: 'mail' } | { id: 'power'; title: string; kind: 'power' } | { id: 'memo'; title: string; kind: 'memo' }
 
 export interface Point { x: number; y: number }
 export interface Size { width: number; height: number }
@@ -62,5 +62,6 @@ export interface PreviewSettings {
   autoCollapse: boolean
   autostart: boolean
   hideInFullscreen: boolean
+  memoEnabled: boolean
   opacity: number
 }

@@ -10,7 +10,7 @@ import type { QuotaSnapshot } from '../types/quota'
 import { defaultDisplaySettings, normalizeDisplaySettings, type DisplaySettings } from '../utils/display'
 
 function defaultSettings(): PreviewSettings {
-  return { theme: 'glass', detailTrigger: 'hover', refreshSeconds: 60, mailRefreshSeconds: 60, alwaysOnTop: true, autoCollapse: true, autostart: false, hideInFullscreen: true, opacity: 94, display: defaultDisplaySettings() }
+  return { theme: 'glass', detailTrigger: 'hover', refreshSeconds: 60, mailRefreshSeconds: 60, alwaysOnTop: true, autoCollapse: true, autostart: false, hideInFullscreen: true, memoEnabled: false, opacity: 94, display: defaultDisplaySettings() }
 }
 
 export const usePreviewStore = defineStore('preview', () => {
@@ -21,7 +21,7 @@ export const usePreviewStore = defineStore('preview', () => {
   const dockEdge = ref<DockEdge>('none')
   const detailOpen = ref(!isDesktop)
   const pinned = ref(false)
-  const activeTab = ref<'quota' | 'mail' | 'power' | 'settings'>('quota')
+  const activeTab = ref<'quota' | 'mail' | 'power' | 'memo' | 'settings'>('quota')
   const settingsOpen = ref(false)
   const displayEditorOpen = ref(false)
   const displayEditorScope = ref<'detail' | 'dock' | 'usage'>('detail')
@@ -45,6 +45,7 @@ export const usePreviewStore = defineStore('preview', () => {
     ...quotaPages.value.map(page => ({ ...page, kind: 'quota' as const })),
     ...(pageScope.value === 'all' || pageScope.value === 'mail' ? [{ id: 'mail' as const, title: '邮箱', kind: 'mail' as const }] : []),
     ...(isDesktop && mijiaPlug.enabled && pageScope.value === 'all' ? [{ id: 'power' as const, title: mijiaPlug.name, kind: 'power' as const }] : []),
+    ...(settings.value.memoEnabled && (pageScope.value === 'all' || pageScope.value === 'memo') ? [{ id: 'memo' as const, title: '备忘录', kind: 'memo' as const }] : []),
   ])
   const activePage = computed(() => pages.value.find((page) => page.id === activePageId.value) ?? pages.value[0])
   watch(() => pages.value.map((page) => page.id).join(','), () => {
@@ -56,6 +57,10 @@ export const usePreviewStore = defineStore('preview', () => {
   watch(() => mijiaPlug.enabled, (enabled) => {
     if (!enabled && activeTab.value === 'power') activeTab.value = 'quota'
   })
+  watch(() => settings.value.memoEnabled, enabled => {
+    if (!enabled && activeTab.value === 'memo') activeTab.value = 'quota'
+    if (!enabled && pageScope.value === 'memo') pageScope.value = 'all'
+  }, { flush: 'sync' })
   const isRefreshing = computed(() => refreshing.value || scenario.value === 'refreshing')
   const updateLabel = computed(() => scenario.value === 'stale' ? '12 分钟前更新' : isRefreshing.value ? '正在更新…' : lastRefreshed.value ? '刚刚更新' : '更新于刚刚')
 

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "memos",
+  "description": "Read and edit local memos in the independent memo window",
+  "windows": ["memos"],
+  "permissions": ["memo-editor-commands", "memo-summaries", "core:event:allow-listen", "core:event:allow-unlisten", "core:window:allow-destroy", "core:window:allow-is-maximized"]
+}

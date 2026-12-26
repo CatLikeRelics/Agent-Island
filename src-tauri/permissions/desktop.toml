@@ -41,3 +41,18 @@ commands.allow = ["usage_stats_appearance"]
 identifier = "usage-stats-window-action"
 description = "Control the calling statistics window"
 commands.allow = ["usage_stats_window_action"]
+
+[[permission]]
+identifier = "memo-open"
+description = "Open the local memo window from the island"
+commands.allow = ["memo_open"]
+
+[[permission]]
+identifier = "memo-summaries"
+description = "Read local memo summaries"
+commands.allow = ["memo_summaries"]
+
+[[permission]]
+identifier = "memo-editor-commands"
+description = "Access and update local memos from the memo window"
+commands.allow = ["memo_init", "memo_search", "memo_read", "memo_save", "memo_window_action"]

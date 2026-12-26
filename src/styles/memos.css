@@ -1,0 +1,78 @@
+.memo-island-page { display: grid; gap: 10px; min-width: 0; padding: 4px 0; color: var(--surface-text); }
+.memo-island-page.memo-horizontal:has(.memo-pinned-card) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.memo-island-empty { display: grid; justify-items: center; gap: 8px; padding: 12px 4px; text-align: center; color: var(--surface-muted); font-size: var(--dock-font-body, 13px); }
+.memo-pinned-card { display: grid; min-width: 0; gap: 6px; padding: 10px 11px; border: 1px solid var(--surface-border); border-inline-start: 3px solid var(--accent); border-radius: 9px; background: var(--surface-selected); text-align: left; }
+.memo-pinned-card > span { display: flex; align-items: center; gap: 5px; color: var(--surface-muted); font-size: var(--dock-font-meta, 11px); }
+.memo-pinned-card strong, .memo-island-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--dock-font-body, 13px); }
+.memo-pinned-card small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--surface-muted); font-size: var(--dock-font-meta, 11px); }
+.memo-recent { min-width: 0; }
+.memo-recent-heading { display: flex; align-items: center; justify-content: space-between; gap: 5px; color: var(--surface-muted); margin-bottom: 3px; font-size: var(--dock-font-meta, 11px); }
+.memo-open-button { display: inline-flex; align-items: center; gap: 3px; padding: 3px 4px; border-radius: 5px; color: var(--accent); font-size: inherit; white-space: nowrap; }
+.memo-island-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; width: 100%; gap: 6px; padding: 7px 6px; border-bottom: 1px solid var(--surface-line); text-align: left; }
+.memo-island-row svg { color: var(--surface-muted); }
+.memo-pinned-card:hover, .memo-open-button:hover, .memo-island-row:hover { background: var(--surface-raised); }
+.memo-no-recent, .memo-error { font-size: var(--dock-font-meta, 11px); color: var(--surface-muted); padding: 6px 0; }
+.memo-error { grid-column: 1 / -1; color: var(--color-danger); }
+.detail-scroll > .memo-island-page { padding: 16px 18px; }
+
+html.memo-window-mode, .memo-window-mode body, .memo-window-mode #app { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+.mail-overlay.memo-preview-dialog:open { padding: 0; }
+.memo-library { position: relative; width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; font-size: 14px; }
+.memo-library.memo-standalone { border-radius: 18px; border: 1px solid var(--surface-border); }
+.memo-library.memo-standalone.is-maximized { border-radius: 0; }
+.memo-library-header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 56px; padding: 10px 20px; border-bottom: 1px solid var(--surface-line); user-select: none; }
+.memo-library-header > div { display: flex; align-items: center; gap: 12px; }
+.memo-library-header > div:first-child > svg { color: var(--surface-muted); }
+.memo-library-header h1 { font-size: 17px; font-weight: 650; }
+.memo-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; color: #243a2c; background: var(--accent); white-space: nowrap; }
+.memo-primary:disabled { opacity: .55; }
+.memo-library-body { display: grid; grid-template-columns: clamp(180px, 28%, 300px) minmax(0, 1fr); flex: 1; min-height: 0; }
+.memo-library-sidebar { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 18px 12px 8px; border-inline-end: 1px solid var(--surface-line); }
+.memo-search { display: flex; align-items: center; gap: 8px; border-radius: 8px; color: var(--surface-muted); padding: 8px 10px; border: 1px solid var(--surface-border); background: var(--surface-inset); }
+.memo-search:focus-within { border-color: var(--accent); }
+.memo-search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--surface-text); }
+.memo-note-list { min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--surface-line) transparent; }
+.memo-note-list h2 { color: var(--surface-muted); font-size: 13px; font-weight: 650; margin: 18px 6px 7px; }
+.memo-list-note { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: baseline; width: 100%; padding: 10px 7px; border-bottom: 1px solid var(--surface-line); text-align: left; }
+.memo-list-note > svg { align-self: start; margin-top: 2px; color: var(--surface-muted); }
+.memo-list-note strong, .memo-list-note small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.memo-list-note strong { font-size: 14px; font-weight: 600; }
+.memo-list-note small { margin-top: 3px; font-size: 12px; color: var(--surface-muted); }
+.memo-list-note time { color: var(--surface-muted); font-size: 11px; white-space: nowrap; }
+.memo-list-note:hover { background: var(--surface-raised); }
+.memo-list-note.selected { padding-inline-start: 5px; border-inline-start: 2px solid var(--accent); border-bottom-color: transparent; border-radius: 7px; background: var(--surface-selected); }
+.memo-list-note.selected > svg { color: var(--accent); }
+.memo-empty-list { padding: 18px 5px; text-align: center; color: var(--surface-muted); font-size: 13px; }
+.memo-editor-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 18px clamp(12px, 3vw, 30px) 0; }
+.memo-edit-heading > div { display: flex; align-items: center; gap: 10px; }
+.memo-edit-heading input { flex: 1; min-width: 0; padding: 2px 0; border: 0; outline: none; color: var(--surface-text); background: transparent; font-size: 24px; font-weight: 650; }
+.memo-edit-heading p { display: flex; align-items: baseline; gap: 12px; padding: 5px 0 12px; color: var(--surface-muted); font-size: 12px; }
+.memo-format-bar { display: flex; align-items: center; gap: 5px; flex: none; padding: 5px 0; border-block: 1px solid var(--surface-line); }
+.memo-format-bar .icon-button, .memo-edit-heading .icon-button { min-width: 29px; min-height: 30px; font-size: 15px; }
+.memo-format-bar .icon-button.active, .memo-edit-heading .icon-button.active { color: var(--accent); background: var(--surface-selected); }
+.memo-editor-scroll { min-height: 0; flex: 1; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--surface-border) transparent; }
+.memo-editor-scroll > div { min-height: 100%; display: flex; flex-direction: column; }
+.memo-editor-scroll .tiptap { outline: none; flex: 1; width: 100%; max-width: 80ch; min-height: 220px; padding: 16px 18px 30px 0; font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; }
+.memo-editor-scroll .tiptap p + p { margin-top: 8px; }
+.memo-editor-scroll .tiptap h2, .memo-editor-scroll .tiptap h3 { font-weight: 650; line-height: 1.4; margin: 12px 0 5px; padding-inline-start: 10px; border-inline-start: 3px solid var(--accent); }
+.memo-editor-scroll .tiptap h2 { font-size: 19px; }
+.memo-editor-scroll .tiptap h3 { font-size: 16px; }
+.memo-editor-scroll .tiptap ul, .memo-editor-scroll .tiptap ol { padding-inline-start: 22px; }
+.memo-editor-scroll .tiptap ul[data-type="taskList"] { padding-inline-start: 0; list-style: none; }
+.memo-editor-scroll .tiptap li[data-type="taskItem"] { display: flex; align-items: baseline; gap: 8px; }
+.memo-editor-scroll .tiptap li[data-type="taskItem"] > div { flex: 1; min-width: 0; }
+.memo-editor-scroll .tiptap input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
+.memo-editor-scroll .tiptap a { color: var(--quota-five-hour); text-decoration: underline; }
+.memo-editor-empty { display: grid; place-items: center; align-content: center; gap: 14px; min-height: 0; height: 100%; color: var(--surface-muted); text-align: center; }
+.memo-library-feedback { display: flex; align-items: center; gap: 12px; padding: 7px 18px; color: var(--color-danger); background: var(--surface-inset); font-size: 13px; }
+.memo-library-feedback button { text-decoration: underline; }
+@media (max-width: 580px) {
+  .memo-library-body { grid-template-columns: minmax(124px, 34%) minmax(0, 1fr); }
+  .memo-library-sidebar { padding-inline: 7px; }
+  .memo-list-note time { display: none; }
+  .memo-edit-heading input { font-size: 18px; }
+  .memo-library-header { padding-inline: 12px; }
+}
+
+.memo-link-form { display: flex; align-items: center; flex: none; gap: 7px; padding: 6px 0; font-size: 13px; }
+.memo-link-form input { flex: 1; min-width: 0; color: var(--surface-text); background: var(--surface-inset); border: 1px solid var(--surface-border); border-radius: 6px; padding: 6px 8px; }

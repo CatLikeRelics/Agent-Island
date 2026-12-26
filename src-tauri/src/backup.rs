@@ -64,6 +64,7 @@ impl PortableSettings {
             auto_collapse: self.auto_collapse,
             hide_in_fullscreen: self.hide_in_fullscreen,
             opacity: self.opacity,
+            memo_enabled: false,
             autostart,
         }
     }
@@ -467,6 +468,7 @@ fn plan_import(
     let mut updated_accounts = Vec::new();
     if selection.settings {
         next.settings = data.settings.as_ref().ok_or("备份没有应用设置")?.restore(config.settings.autostart);
+        next.settings.memo_enabled = config.settings.memo_enabled;
     }
     if selection.deepseek {
         let after = data.deepseek.as_ref().ok_or("备份没有 DeepSeek 密钥")?.clone();
