@@ -41,10 +41,14 @@ watch([query, () => memos.recent], ([value], _previous, cleanup) => {
   }, 140)
   cleanup(() => { canceled = true; clearTimeout(timer) })
 })
+const visiblePins = computed(() => memos.pinned.filter(note => !query.value.trim() || matches.value?.has(note.id)))
 const noteGroups = computed(() => [
-  { label: '置顶', notes: visible.value.filter(note => note.pinned) },
+  { label: '置顶', notes: visiblePins.value },
   { label: '最近', notes: visible.value.filter(note => !note.pinned) },
 ].filter(group => group.notes.length))
+const draggedPin = ref<string>()
+const dropTarget = ref<{ id: string; after: boolean }>()
+const reordering = ref(false)
 const saved = computed(() => memos.recent.find(note => note.id === draft.value?.id))
 const editedDate = computed(() => saved.value ? new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(saved.value.updatedAt)) : '')
 const statusText = computed(() => status.value === 'error' ? '保存失败' : status.value === 'saved' ? saved.value ? '已保存' : '新备忘录' : '正在保存…')
@@ -61,6 +65,55 @@ function bodyChanged(html: string, text: string) {
 function togglePinned() {
   if (draft.value) { draft.value.pinned = !draft.value.pinned; stageSave() }
 }
+async function movePin(source: string, target: string, after: boolean) {
+  if (reordering.value) return
+  reordering.value = true
+  loadError.value = ''
+  try {
+    if (await flush()) await memos.movePin(source, target, after)
+  } catch (error) { loadError.value = errorText(error) }
+  finally { reordering.value = false }
+}
+
+function clearPinDrag() {
+  draggedPin.value = undefined
+  dropTarget.value = undefined
+}
+function startPinDrag(event: DragEvent, id: string) {
+  if (reordering.value || !event.dataTransfer) { event.preventDefault(); return }
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('text/plain', id)
+  const row = (event.currentTarget as HTMLElement).closest('.memo-note-row')
+  if (row) event.dataTransfer.setDragImage(row, 20, row.clientHeight / 2)
+  draggedPin.value = id
+}
+function dragOverPin(event: DragEvent, id: string) {
+  if (!draggedPin.value || draggedPin.value === id || reordering.value) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  dropTarget.value = { id, after: event.clientY >= bounds.top + bounds.height / 2 }
+}
+function leavePin(event: DragEvent, id: string) {
+  if (dropTarget.value?.id === id && !(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
+    dropTarget.value = undefined
+  }
+}
+function dropPin(event: DragEvent, id: string) {
+  const source = draggedPin.value
+  if (!source || source === id) return
+  event.preventDefault()
+  const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  const after = event.clientY >= bounds.top + bounds.height / 2
+  clearPinDrag()
+  void movePin(source, id, after)
+}
+function nudgePin(id: string, direction: -1 | 1) {
+  const current = visiblePins.value.findIndex(note => note.id === id)
+  const target = visiblePins.value[current + direction]
+  if (current >= 0 && target) void movePin(id, target.id, direction === 1)
+}
+
 async function select(id?: string, create = false) {
   if (closing.value || (id && draft.value?.id === id) || (!id && !create)) return
   const request = ++navigation
@@ -118,7 +171,7 @@ async function initialize() {
       result.summaries.forEach(memos.accept)
       initial = result.selectedId ?? undefined
     } else await memos.refresh()
-    await select(incomingSelection ?? initial ?? memos.recent.find(memo => memo.pinned)?.id ?? memos.recent[0]?.id)
+    await select(incomingSelection ?? initial ?? memos.pinned[0]?.id ?? memos.recent[0]?.id)
     // A newly opened library is ready even when there are no notes yet.
     ready.value = true
   } catch (error) { loadError.value = errorText(error) }
@@ -185,12 +238,23 @@ defineExpose({ requestClose })
         <div class="memo-note-list">
           <section v-for="group in noteGroups" :key="group.label">
             <h2>{{ group.label }}</h2>
-            <button v-for="note in group.notes" :key="note.id" class="memo-list-note" :class="{ selected: note.id === draft?.id }"
-              :aria-current="note.id === draft?.id ? 'true' : undefined" @click="select(note.id)">
-              <AppIcon :name="note.pinned ? 'pin' : 'note'" :size="15" />
-              <span><strong>{{ memoTitle(note) }}</strong><small v-if="note.preview">{{ note.preview }}</small></span>
-              <time :datetime="note.updatedAt">{{ new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric' }).format(new Date(note.updatedAt)) }}</time>
-            </button>
+            <div v-for="note in group.notes" :key="note.id" class="memo-note-row"
+              :class="{ 'has-pin-grip': note.pinned && memos.pinned.length > 1, 'pin-dragging': draggedPin === note.id,
+                'drop-before': dropTarget?.id === note.id && !dropTarget.after, 'drop-after': dropTarget?.id === note.id && dropTarget.after }"
+              @dragover="note.pinned && dragOverPin($event, note.id)" @dragleave="leavePin($event, note.id)" @drop="note.pinned && dropPin($event, note.id)">
+              <button class="memo-list-note" :class="{ selected: note.id === draft?.id }"
+                :aria-current="note.id === draft?.id ? 'true' : undefined" @click="select(note.id)">
+                <AppIcon :name="note.pinned ? 'pin' : 'note'" :size="15" />
+                <span><strong>{{ memoTitle(note) }}</strong><small v-if="note.preview">{{ note.preview }}</small></span>
+                <time :datetime="note.updatedAt">{{ new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric' }).format(new Date(note.updatedAt)) }}</time>
+              </button>
+              <button v-if="note.pinned && memos.pinned.length > 1" type="button" class="memo-pin-grip icon-button"
+                :aria-label="'拖动排序：' + memoTitle(note)" title="拖动排序，也可按 Alt 加上下方向键" :draggable="!reordering"
+                :disabled="reordering" @dragstart="startPinDrag($event, note.id)" @dragend="clearPinDrag"
+                @keydown.alt.up.prevent="nudgePin(note.id, -1)" @keydown.alt.down.prevent="nudgePin(note.id, 1)">
+                <AppIcon name="grip" :size="16" />
+              </button>
+            </div>
           </section>
           <p v-if="ready && !visible.length" class="memo-empty-list">{{ searching ? '搜索中…' : query.trim() ? '没有匹配的备忘录' : '暂无备忘录' }}</p>
         </div>

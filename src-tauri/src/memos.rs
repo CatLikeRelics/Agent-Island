@@ -1,6 +1,6 @@
 use crate::{config::AppState, model::Settings, usage_stats::{self, UsageResizeDirection, WindowAction}};
 use serde::{Deserialize, Serialize};
-use std::{fs, io::Write, path::Path, sync::Mutex};
+use std::{collections::HashMap, fs, io::Write, path::Path, sync::Mutex};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, Window};
 
 const LABEL: &str = "memos";
@@ -22,6 +22,8 @@ pub struct MemoDraft {
 pub struct Memo {
     #[serde(flatten)]
     draft: MemoDraft,
+    #[serde(default)]
+    pin_order: Option<usize>,
     updated_at: String,
 }
 
@@ -32,6 +34,7 @@ pub struct MemoSummary {
     title: String,
     preview: String,
     pinned: bool,
+    pin_order: Option<usize>,
     updated_at: String,
 }
 
@@ -42,9 +45,30 @@ impl From<&Memo> for MemoSummary {
             title: memo.draft.title.clone(),
             preview: memo.draft.preview.clone(),
             pinned: memo.draft.pinned,
+            pin_order: memo.pin_order,
             updated_at: memo.updated_at.clone(),
         }
     }
+}
+
+fn normalize_pin_order(memos: &mut [Memo]) {
+    let mut pinned: Vec<_> = memos.iter_mut().filter(|memo| memo.draft.pinned).collect();
+    pinned.sort_by(|a, b| a.pin_order.unwrap_or(usize::MAX).cmp(&b.pin_order.unwrap_or(usize::MAX))
+        .then_with(|| b.updated_at.cmp(&a.updated_at))
+        .then_with(|| a.draft.id.cmp(&b.draft.id)));
+    for (position, memo) in pinned.into_iter().enumerate() {
+        memo.pin_order = Some(position);
+    }
+}
+
+fn persist_memos(path: &Path, memos: &[Memo]) -> Result<(), String> {
+    let parent = path.parent().ok_or("备忘录目录不可用")?;
+    fs::create_dir_all(parent).map_err(|_| "无法创建备忘录目录")?;
+    let mut temporary = tempfile::NamedTempFile::new_in(parent).map_err(|_| "无法创建备忘录存储文件")?;
+    serde_json::to_writer(temporary.as_file_mut(), memos).map_err(|_| "无法写入备忘录")?;
+    temporary.flush().and_then(|_| temporary.as_file().sync_all()).map_err(|_| "无法写入备忘录")?;
+    temporary.persist(path).map_err(|_| "无法保存备忘录")?;
+    Ok(())
 }
 
 #[derive(Default)]
@@ -57,11 +81,12 @@ impl MemoStore {
     fn with_memos<T>(&self, path: &Path, action: impl FnOnce(&mut Vec<Memo>) -> Result<T, String>) -> Result<T, String> {
         let mut data = self.data.lock().map_err(|_| "备忘录暂不可用")?;
         if data.is_none() {
-            let memos = match fs::read(path) {
+            let mut memos: Vec<Memo> = match fs::read(path) {
                 Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| "备忘录文件无法读取")?,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
                 Err(_) => return Err("无法读取备忘录".into()),
             };
+            normalize_pin_order(&mut memos);
             *data = Some(memos);
         }
         action(data.as_mut().ok_or("备忘录暂不可用")?)
@@ -74,21 +99,43 @@ impl MemoStore {
         draft.preview = draft.preview.chars().take(160).collect();
         self.with_memos(path, |memos| {
             let mut next = memos.clone();
-            let memo = Memo { draft, updated_at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true) };
+            let pin_order = draft.pinned.then(|| {
+                memos.iter().find(|memo| memo.draft.id == draft.id && memo.draft.pinned)
+                    .and_then(|memo| memo.pin_order)
+                    .unwrap_or_else(|| memos.iter().filter(|memo| memo.draft.pinned).filter_map(|memo| memo.pin_order)
+                        .max().map_or(0, |last| last + 1))
+            });
+            let memo = Memo { draft, pin_order, updated_at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true) };
             let result = MemoSummary::from(&memo);
             if let Some(existing) = next.iter_mut().find(|item| item.draft.id == memo.draft.id) {
                 *existing = memo;
             } else {
                 next.push(memo);
             }
-            let parent = path.parent().ok_or("备忘录目录不可用")?;
-            fs::create_dir_all(parent).map_err(|_| "无法创建备忘录目录")?;
-            let mut temporary = tempfile::NamedTempFile::new_in(parent).map_err(|_| "无法创建备忘录存储文件")?;
-            serde_json::to_writer(temporary.as_file_mut(), &next).map_err(|_| "无法写入备忘录")?;
-            temporary.flush().and_then(|_| temporary.as_file().sync_all()).map_err(|_| "无法写入备忘录")?;
-            temporary.persist(path).map_err(|_| "无法保存备忘录")?;
+            persist_memos(path, &next)?;
             *memos = next;
             Ok(result)
+        })
+    }
+
+    fn reorder(&self, path: &Path, ids: Vec<String>) -> Result<Vec<MemoSummary>, String> {
+        self.with_memos(path, |memos| {
+            let positions: HashMap<_, _> = ids.iter().enumerate().map(|(index, id)| (id.as_str(), index)).collect();
+            let pinned: Vec<_> = memos.iter().filter(|memo| memo.draft.pinned).collect();
+            if positions.len() != ids.len() || positions.len() != pinned.len()
+                || pinned.iter().any(|memo| !positions.contains_key(memo.draft.id.as_str()))
+            {
+                return Err("置顶列表已变化，请重新排序".into());
+            }
+
+            let mut next = memos.clone();
+            for memo in next.iter_mut().filter(|memo| memo.draft.pinned) {
+                memo.pin_order = positions.get(memo.draft.id.as_str()).copied();
+            }
+            persist_memos(path, &next)?;
+            let summaries = next.iter().filter(|memo| memo.draft.pinned).map(MemoSummary::from).collect();
+            *memos = next;
+            Ok(summaries)
         })
     }
 }
@@ -158,9 +205,19 @@ pub async fn memo_save(app: AppHandle, draft: MemoDraft) -> Result<MemoSummary, 
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let saved = state.memos.save(&memo_path(&state), draft)?;
-        let _ = app.emit_to("main", "memo-changed", &saved);
+        let _ = app.emit_to("main", "memo-changed", ());
         Ok(saved)
     }).await.map_err(|_| "备忘录保存任务异常")?
+}
+
+#[tauri::command]
+pub async fn memo_reorder(app: AppHandle, ids: Vec<String>) -> Result<Vec<MemoSummary>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let reordered = state.memos.reorder(&memo_path(&state), ids)?;
+        let _ = app.emit_to("main", "memo-changed", ());
+        Ok(reordered)
+    }).await.map_err(|_| "备忘录排序任务异常")?
 }
 
 #[tauri::command]
@@ -217,6 +274,28 @@ mod tests {
             assert_eq!(memos[0].draft.title, "新标题");
             assert!(memos[0].draft.pinned);
             assert_eq!(memos[0].draft.html, html);
+            Ok(())
+        }).unwrap();
+    }
+
+    #[test]
+    fn pin_order_migrates_and_survives_editing_and_reopening() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("memos.json");
+        fs::write(&path, r#"[
+            {"id":"first","title":"旧笔记","html":"","preview":"","pinned":true,"updatedAt":"2026-01-01T00:00:00.000Z"},
+            {"id":"second","title":"新笔记","html":"","preview":"","pinned":true,"updatedAt":"2026-01-02T00:00:00.000Z"}
+        ]"#).unwrap();
+        let store = MemoStore::default();
+        let (draft, initial_rank) = store.with_memos(&path, |memos| Ok((memos[1].draft.clone(), memos[1].pin_order))).unwrap();
+        assert_eq!(initial_rank, Some(0));
+        assert!(store.reorder(&path, vec!["first".into(), "first".into()]).is_err());
+        store.reorder(&path, vec!["first".into(), "second".into()]).unwrap();
+        store.save(&path, MemoDraft { title: "已编辑".into(), ..draft }).unwrap();
+        MemoStore::default().with_memos(&path, |memos| {
+            assert_eq!(memos[0].pin_order, Some(0));
+            assert_eq!(memos[1].pin_order, Some(1));
+            assert_eq!(memos[1].draft.title, "已编辑");
             Ok(())
         }).unwrap();
     }

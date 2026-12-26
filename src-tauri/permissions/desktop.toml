@@ -55,4 +55,4 @@ commands.allow = ["memo_summaries"]
 [[permission]]
 identifier = "memo-editor-commands"
 description = "Access and update local memos from the memo window"
-commands.allow = ["memo_init", "memo_search", "memo_read", "memo_save", "memo_window_action"]
+commands.allow = ["memo_init", "memo_search", "memo_read", "memo_save", "memo_reorder", "memo_window_action"]

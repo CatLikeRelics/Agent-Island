@@ -1,5 +1,23 @@
 .memo-island-page { display: grid; gap: 10px; min-width: 0; padding: 4px 0; color: var(--surface-text); }
-.memo-island-page.memo-horizontal:has(.memo-pinned-card) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.memo-island-page.memo-horizontal:has(.memo-pinned-card) {
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+.memo-horizontal .memo-pinned-card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.memo-horizontal .memo-pinned-card > span, .memo-horizontal .memo-pinned-card strong { flex: none; max-width: 100%; }
+.memo-horizontal .memo-pinned-card small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  min-height: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.memo-horizontal .memo-recent { min-height: 0; overflow: auto; scrollbar-width: thin; }
 .memo-island-empty { display: grid; justify-items: center; gap: 8px; padding: 12px 4px; text-align: center; color: var(--surface-muted); font-size: var(--dock-font-body, 13px); }
 .memo-pinned-card { display: grid; min-width: 0; gap: 6px; padding: 10px 11px; border: 1px solid var(--surface-border); border-inline-start: 3px solid var(--accent); border-radius: 9px; background: var(--surface-selected); text-align: left; }
 .memo-pinned-card > span { display: flex; align-items: center; gap: 5px; color: var(--surface-muted); font-size: var(--dock-font-meta, 11px); }
@@ -42,6 +60,22 @@ html.memo-window-mode, .memo-window-mode body, .memo-window-mode #app { margin: 
 .memo-list-note:hover { background: var(--surface-raised); }
 .memo-list-note.selected { padding-inline-start: 5px; border-inline-start: 2px solid var(--accent); border-bottom-color: transparent; border-radius: 7px; background: var(--surface-selected); }
 .memo-list-note.selected > svg { color: var(--accent); }
+.memo-note-row { position: relative; }
+.memo-note-row.has-pin-grip .memo-list-note { padding-inline-end: 38px; }
+.memo-pin-grip.icon-button { position: absolute; inset-inline-end: 5px; top: 50%; transform: translateY(-50%); cursor: grab; touch-action: none; }
+.memo-pin-grip.icon-button:active { cursor: grabbing; }
+.memo-note-row.pin-dragging { opacity: .52; }
+.memo-note-row.drop-before::after, .memo-note-row.drop-after::after {
+  position: absolute;
+  inset-inline: 3px;
+  height: 2px;
+  content: "";
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 1;
+}
+.memo-note-row.drop-before::after { top: 0; }
+.memo-note-row.drop-after::after { bottom: 0; }
 .memo-empty-list { padding: 18px 5px; text-align: center; color: var(--surface-muted); font-size: 13px; }
 .memo-editor-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 18px clamp(12px, 3vw, 30px) 0; }
 .memo-edit-heading > div { display: flex; align-items: center; gap: 10px; }

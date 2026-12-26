@@ -12,7 +12,7 @@ export interface MemoDraft {
   pinned: boolean
 }
 
-export interface Memo extends MemoDraft { updatedAt: string }
+export interface Memo extends MemoDraft { updatedAt: string; pinOrder?: number | null }
 export type MemoSummary = Omit<Memo, 'html' | 'text'>
 export interface MemoAppearance { theme: Theme; opacity: number; enabled: boolean }
 export interface MemoInit { appearance: MemoAppearance; selectedId: string | null; summaries: MemoSummary[] }
@@ -20,13 +20,21 @@ export interface MemoInit { appearance: MemoAppearance; selectedId: string | nul
 const previewKey = 'agent-island-memos'
 export function memoTitle(note: MemoSummary | MemoDraft) { return note.title.trim() || '未命名备忘录' }
 
+function pinnedNotes<T extends MemoSummary>(notes: T[]) {
+  return notes.filter(note => note.pinned).sort((a, b) =>
+    (a.pinOrder ?? Number.MAX_SAFE_INTEGER) - (b.pinOrder ?? Number.MAX_SAFE_INTEGER)
+      || b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))
+}
+
 function browserMemos(): Memo[] {
   const raw = localStorage.getItem(previewKey)
-  return raw ? JSON.parse(raw) as Memo[] : []
+  const notes = raw ? JSON.parse(raw) as Memo[] : []
+  pinnedNotes(notes).forEach((note, position) => { note.pinOrder = position })
+  return notes
 }
 
 function summaryOf(memo: Memo): MemoSummary {
-  return { id: memo.id, title: memo.title, preview: memo.preview, pinned: memo.pinned, updatedAt: memo.updatedAt }
+  return { id: memo.id, title: memo.title, preview: memo.preview, pinned: memo.pinned, pinOrder: memo.pinOrder, updatedAt: memo.updatedAt }
 }
 
 export const useMemoStore = defineStore('memos', () => {
@@ -36,6 +44,8 @@ export const useMemoStore = defineStore('memos', () => {
   const previewSelection = ref<string>()
   const opening = ref(false)
   const recent = computed(() => [...summaries.value].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
+  const pinned = computed(() => pinnedNotes(summaries.value))
+  let refreshVersion = 0
 
   function accept(summary: MemoSummary) {
     const current = summaries.value.find(item => item.id === summary.id)
@@ -46,8 +56,9 @@ export const useMemoStore = defineStore('memos', () => {
   }
 
   async function refresh() {
+    const version = ++refreshVersion
     const latest = isDesktop ? await invoke<MemoSummary[]>('memo_summaries') : browserMemos().map(summaryOf)
-    latest.forEach(accept)
+    if (version === refreshVersion) summaries.value = latest
   }
 
   async function open(id?: string) {
@@ -76,11 +87,39 @@ export const useMemoStore = defineStore('memos', () => {
 
   async function save(draft: MemoDraft) {
     if (isDesktop) { accept(await invoke<MemoSummary>('memo_save', { draft })); return }
-    const memo = { ...draft, updatedAt: new Date().toISOString() }
-    const next = browserMemos().filter(item => item.id !== memo.id)
+    const notes = browserMemos()
+    const pinned = pinnedNotes(notes)
+    const pinOrder = draft.pinned ? pinned.find(item => item.id === draft.id)?.pinOrder ?? pinned.length : null
+    const memo = { ...draft, pinOrder, updatedAt: new Date().toISOString() }
+    const next = notes.filter(item => item.id !== memo.id)
     localStorage.setItem(previewKey, JSON.stringify([...next, memo]))
-    accept(summaryOf(memo))
+    summaries.value = next.map(summaryOf)
   }
 
-  return { recent, opening, openError, previewOpen, previewSelection, accept, refresh, open, search, read, save }
+  async function movePin(source: string, target: string, after: boolean) {
+    const ids = pinned.value.map(note => note.id)
+    const sourceIndex = ids.indexOf(source)
+    if (source === target || sourceIndex < 0 || !ids.includes(target)) return
+    ids.splice(sourceIndex, 1)
+    const destination = ids.indexOf(target) + Number(after)
+    if (destination === sourceIndex) return
+    ids.splice(destination, 0, source)
+
+    if (isDesktop) {
+      const reordered = await invoke<MemoSummary[]>('memo_reorder', { ids })
+      reordered.forEach(accept)
+      return
+    }
+    const positions = new Map(ids.map((id, position) => [id, position]))
+    const notes = browserMemos()
+    const ordered = pinnedNotes(notes)
+    if (ordered.length !== positions.size || ordered.some(note => !positions.has(note.id))) {
+      throw new Error('置顶列表已变化，请重新排序')
+    }
+    ordered.forEach(note => { note.pinOrder = positions.get(note.id) })
+    localStorage.setItem(previewKey, JSON.stringify(notes))
+    summaries.value = notes.map(summaryOf)
+  }
+
+  return { recent, pinned, movePin, opening, openError, previewOpen, previewSelection, accept, refresh, open, search, read, save }
 })

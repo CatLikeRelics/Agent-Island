@@ -2,16 +2,16 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { errorText, isDesktop } from '../desktop/bridge'
-import { memoTitle, useMemoStore, type MemoSummary } from '../stores/memos'
+import { memoTitle, useMemoStore } from '../stores/memos'
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{ horizontal?: boolean; floating?: boolean }>()
 const memos = useMemoStore()
 const loadError = ref('')
 const ready = ref(false)
-const pinned = computed(() => memos.recent.find(note => note.pinned))
+const pinned = computed(() => memos.pinned[0])
 const recent = computed(() => {
-  const notes = memos.recent.filter(note => note.id !== pinned.value?.id)
+  const notes = memos.recent.filter(note => !note.pinned)
   return props.horizontal && !props.floating ? notes.slice(0, 2) : notes
 })
 let stopped = false
@@ -26,7 +26,7 @@ async function refresh() {
 onMounted(async () => {
   if (isDesktop) {
     try {
-      unlisten = await listen<MemoSummary>('memo-changed', event => memos.accept(event.payload))
+      unlisten = await listen('memo-changed', () => { void refresh() })
       if (stopped) { unlisten(); return }
     } catch (error) { loadError.value = errorText(error) }
   }
