@@ -8,7 +8,7 @@ import { useDockExpansion } from '../composables/useDockExpansion'
 import { DEFAULT_METRICS, nearestEdge, readLayoutMetrics, withMailNotification } from '../utils/geometry'
 import type { Point } from '../types/quota'
 import { desktopState, errorText, invoke, mijiaPlug, type Bootstrap, type CodexReport } from './bridge'
-import { nativeLayout, type DesktopScreen, type Rect } from './layout'
+import { nativeLayout, shouldPinCapsule, type DesktopScreen, type Rect } from './layout'
 import { mailWindowSize } from '../utils/display'
 import { createPollingTask } from '../utils/polling'
 
@@ -33,7 +33,15 @@ export function useNativeIsland(stage: Ref<HTMLElement | undefined>, host: Ref<H
   })
   const position = computed(() => expanded.value ? layout.value.expanded : layout.value.pill)
   const motion = useDockExpansion({ host, stage, expanded, edge: computed(() => store.dockEdge), disabled: dragging, compactRect: computed(() => layout.value.pill), expandedRect: computed(() => layout.value.expanded) })
+  const floatingClosing = ref(false)
+  const capsuleOnTop = computed(() => shouldPinCapsule({
+    enabled: store.settings.alwaysOnTop,
+    detailOpen: store.detailOpen,
+    modalOpen: modalOpen.value,
+    transitioning: motion.isAnimating.value || floatingClosing.value,
+  }))
   const nativeWindow = getCurrentWindow()
+  let appliedTopmost = false
   const cleanup: UnlistenFn[] = []
   let pointerTimer: ReturnType<typeof setTimeout> | undefined, saveTimer: ReturnType<typeof setTimeout> | undefined
   const quotaPolling = createPollingTask(() => store.refresh())
@@ -62,12 +70,22 @@ export function useNativeIsland(stage: Ref<HTMLElement | undefined>, host: Ref<H
       do {
         needsLayout = false
         const frame = layout.value.frame
+        const pin = capsuleOnTop.value
+        // Lower the window before revealing a larger surface and only raise it once compact.
+        if (!pin && appliedTopmost) {
+          await nativeWindow.setAlwaysOnTop(false)
+          appliedTopmost = false
+        }
         await invoke('native_bounds', { ...frame })
+        if (pin && capsuleOnTop.value && !appliedTopmost) {
+          await nativeWindow.setAlwaysOnTop(true)
+          appliedTopmost = true
+        }
       } while (needsLayout && !stopped)
     } catch (error) { desktopState.startupError = errorText(error) }
     finally { applying = false }
   }
-  watch(() => JSON.stringify(layout.value.frame), () => { if (!dragging.value && !(modalOpen.value && mailWindowFrame.value)) void applyLayout() }, { flush: 'post' })
+  watch([() => JSON.stringify(layout.value.frame), capsuleOnTop], () => { if (!dragging.value && !(modalOpen.value && mailWindowFrame.value)) void applyLayout() }, { flush: 'post' })
   watch(() => [modalOpen.value, store.displayEditorOpen, mail.readerOpen, mail.accountsOpen, modalSize.value.width, modalSize.value.height], async () => {
     const open = modalOpen.value
     mailWindowFrame.value = undefined
@@ -258,5 +276,5 @@ export function useNativeIsland(stage: Ref<HTMLElement | undefined>, host: Ref<H
     stopped = true; clearTimeout(pointerTimer); clearTimeout(saveTimer); clearTimeout(pushRefreshTimer); quotaPolling.stop(); mailPolling.stop(); observer?.disconnect(); cleanup.forEach(unlisten => unlisten())
     window.removeEventListener('pointermove', pointerMove); window.removeEventListener('pointerup', pointerUp); window.removeEventListener('keydown', keydown); document.removeEventListener('pointerdown', documentPointerDown)
   })
-  return { store, mail, modalOpen, layout, position, expanded, floatingVisible, dragging, motion, interaction, startPointer, activateKeyboard, screen }
+  return { store, mail, modalOpen, layout, position, expanded, floatingVisible, floatingClosing, dragging, motion, interaction, startPointer, activateKeyboard, screen }
 }

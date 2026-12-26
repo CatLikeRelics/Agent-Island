@@ -511,22 +511,13 @@ fn plan_import(
 }
 
 fn apply(
-    state: &AppState, window: &WebviewWindow, data: &BackupData, preview: &ImportSummary, selection: ImportSelection,
+    state: &AppState, data: &BackupData, preview: &ImportSummary, selection: ImportSelection,
 ) -> Result<ImportResult, String> {
     let mut config = state.config.lock().map_err(|_| "配置不可用")?;
     let ImportPlan { next, changes, updated_accounts, deepseek_configured, deepseek_changed } =
         plan_import(&config, data, preview, selection, read_secret)?;
-    let old_topmost = config.settings.always_on_top;
-    let new_topmost = next.settings.always_on_top;
     mail_watch::stop_accounts(state, &updated_accounts);
-    write_changes(&changes, write_secret, || {
-        if old_topmost != new_topmost { window.set_always_on_top(new_topmost).map_err(|_| "无法应用置顶设置")?; }
-        if let Err(error) = state.save(&next) {
-            if old_topmost != new_topmost { let _ = window.set_always_on_top(old_topmost); }
-            return Err(error);
-        }
-        Ok(())
-    })?;
+    write_changes(&changes, write_secret, || state.save(&next))?;
     *config = next;
     if deepseek_changed { crate::quota_refresh::reset_deepseek_refresh(state); }
     if !updated_accounts.is_empty() {
@@ -541,7 +532,7 @@ fn apply(
 
 #[tauri::command]
 pub async fn backup_apply(
-    app: tauri::AppHandle, window: WebviewWindow, state: State<'_, AppState>, operation_id: String, selection: ImportSelection,
+    app: tauri::AppHandle, state: State<'_, AppState>, operation_id: String, selection: ImportSelection,
 ) -> Result<ImportResult, String> {
     let _operation = state.backup.operation.lock().await;
     let _quota = state.quota_lock.lock().await;
@@ -552,7 +543,7 @@ pub async fn backup_apply(
     };
     let result = tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        let result = apply(&state, &window, &data, &preview, selection);
+        let result = apply(&state, &data, &preview, selection);
         // Restart only watchers that were stopped, including on rollback.
         mail_watch::reconcile(&app, None);
         result

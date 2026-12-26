@@ -259,10 +259,10 @@ pub async fn memo_open(app: AppHandle, id: Option<String>) -> Result<(), String>
                 window.unminimize().and_then(|_| window.show()).and_then(|_| window.set_focus())
                     .map_err(|_| "无法打开备忘录窗口")?;
             } else {
-                crate::native::main_owned_window(&handle, LABEL, WebviewUrl::App("index.html?view=memos".into()))
-                    .and_then(|builder| builder.title("Agent Island · 备忘录")
-                        .inner_size(1120.0, 740.0).min_inner_size(620.0, 420.0)
-                        .decorations(false).transparent(true).shadow(false).resizable(true).center().build())
+                crate::native::independent_window(&handle, LABEL, WebviewUrl::App("index.html?view=memos".into()))
+                    .title("Agent Island · 备忘录")
+                    .inner_size(1120.0, 740.0).min_inner_size(620.0, 420.0)
+                    .decorations(false).transparent(true).shadow(false).resizable(true).center().build()
                     .map_err(|_| "无法打开备忘录窗口")?;
             }
             Ok(())

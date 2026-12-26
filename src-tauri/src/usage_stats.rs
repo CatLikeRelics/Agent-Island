@@ -25,7 +25,7 @@ pub async fn usage_stats_open(app: tauri::AppHandle) -> Result<(), String> {
                 window.show()?;
                 return window.set_focus();
             }
-            crate::native::main_owned_window(&handle, LABEL, WebviewUrl::App("index.html?view=usage-stats".into()))?
+            crate::native::independent_window(&handle, LABEL, WebviewUrl::App("index.html?view=usage-stats".into()))
                 .title("Agent Island · 模型调用统计")
                 .inner_size(940.0, 690.0)
                 .min_inner_size(520.0, 400.0)

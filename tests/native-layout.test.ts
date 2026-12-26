@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { nativeLayout } from '../src/desktop/layout'
+import { nativeLayout, shouldPinCapsule } from '../src/desktop/layout'
 import { DEFAULT_METRICS, withMailNotification } from '../src/utils/geometry'
 import type { DockEdge } from '../src/types/quota'
 import { MAIL_WINDOW_PRESETS } from '../src/utils/display'
+
+describe('native window layers', () => {
+  const compact = { enabled: true, detailOpen: false, modalOpen: false, transitioning: false }
+
+  it('keeps the user preference for the compact capsule', () => {
+    expect(shouldPinCapsule(compact)).toBe(true)
+    expect(shouldPinCapsule({ ...compact, enabled: false })).toBe(false)
+  })
+
+  it('uses normal stacking throughout expansion, dialogs and exit transitions', () => {
+    expect(shouldPinCapsule({ ...compact, detailOpen: true })).toBe(false)
+    expect(shouldPinCapsule({ ...compact, modalOpen: true })).toBe(false)
+    expect(shouldPinCapsule({ ...compact, transitioning: true })).toBe(false)
+  })
+})
 
 describe('native desktop canvas', () => {
   for (const preset of MAIL_WINDOW_PRESETS) {

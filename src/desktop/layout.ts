@@ -5,6 +5,10 @@ import type { DockEdge, Point, Size } from '../types/quota'
 export interface Rect extends Point, Size {}
 export interface NativeLayout { frame: Rect; pill: Rect; expanded: Rect; detail: Rect; center: Point; maxDetailHeight: number }
 export interface DesktopScreen { area: Rect; scale: number }
+export function shouldPinCapsule(state: { enabled: boolean; detailOpen: boolean; modalOpen: boolean; transitioning: boolean }): boolean {
+  return state.enabled && !state.detailOpen && !state.modalOpen && !state.transitioning
+}
+
 export function nativeLayout(screen: DesktopScreen, center: Point, edge: DockEdge, metrics: LayoutMetrics, detailHeight: number, settingsOpen: boolean, modalOpen: boolean, dragging = false, modalSize: Size = { width: 900, height: 600 }): NativeLayout {
   const { area, scale } = screen
   const bounds = { width: area.width / scale, height: area.height / scale }

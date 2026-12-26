@@ -93,11 +93,11 @@ async fn show_progress_window(app: &AppHandle) -> Result<(), String> {
                 window.show()?;
                 return window.set_focus();
             }
-            crate::native::main_owned_window(
+            crate::native::independent_window(
                 &handle,
                 PROGRESS_WINDOW,
                 WebviewUrl::App("index.html?view=update-progress".into()),
-            )?
+            )
             .title("Agent Island 更新")
             .inner_size(440.0, 225.0)
             .min_inner_size(360.0, 205.0)

@@ -19,7 +19,7 @@ pub async fn peripherals_open(app: AppHandle) -> Result<(), String> {
                 window.show()?;
                 return window.set_focus();
             }
-            crate::native::main_owned_window(&handle, LABEL, WebviewUrl::App("index.html?view=peripherals".into()))?
+            crate::native::independent_window(&handle, LABEL, WebviewUrl::App("index.html?view=peripherals".into()))
                 .title("Agent Island · 外设电量")
                 .inner_size(680.0, 680.0)
                 .min_inner_size(400.0, 430.0)

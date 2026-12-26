@@ -4,17 +4,15 @@ use tauri::menu::ContextMenu;
 use crate::config::AppState;
 use std::sync::atomic::Ordering;
 
-pub(crate) fn main_owned_window<'a>(
+pub(crate) fn independent_window<'a>(
     app: &'a tauri::AppHandle,
     label: &str,
     url: tauri::WebviewUrl,
-) -> tauri::Result<tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>> {
-    let builder = tauri::WebviewWindowBuilder::new(app, label, url).focused(true);
-    #[cfg(windows)]
-    if let Some(main) = app.get_webview_window("main") {
-        return builder.owner(&main);
-    }
-    Ok(builder)
+) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
+    // Windows promotes owned windows along with a topmost owner. Keep tools independent.
+    tauri::WebviewWindowBuilder::new(app, label, url)
+        .always_on_top(false)
+        .focused(true)
 }
 
 #[derive(Serialize)] #[serde(rename_all = "camelCase")]

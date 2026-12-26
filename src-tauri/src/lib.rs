@@ -69,10 +69,9 @@ async fn codex_retest(app: tauri::AppHandle, state: State<'_, AppState>) -> Resu
     Ok(CodexTest { report, snapshot })
 }
 #[tauri::command]
-fn settings_save(app: tauri::AppHandle, window: tauri::WebviewWindow, state: State<AppState>, settings: Settings) -> Result<(), String> {
+fn settings_save(app: tauri::AppHandle, state: State<AppState>, settings: Settings) -> Result<(), String> {
     settings.validate()?;
     autostart::set_enabled(&app, settings.autostart)?;
-    window.set_always_on_top(settings.always_on_top).map_err(|_| "无法更新置顶设置")?;
     let mut config = state.config.lock().map_err(|_| "配置不可用")?;
     let mut next = config.clone();
     let previous = &config.settings;
@@ -249,11 +248,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![desktop_bootstrap, settings_save, memos::memo_summaries, memos::memo_open, memos::memo_init, memos::memo_search, memos::memo_read, memos::memo_save, memos::memo_delete, memos::memo_reorder, memos::memo_window_action, dock_save, codex_config_save, codex_retest, deepseek_key_save, deepseek_key_delete, quota_refresh, mijia_power::mijia_power_read, mijia_power::mijia_power_configure, mijia_power::mijia_power_diagnostics, mail_test, mail_save, mail_delete, mail_refresh, mail_set_read, mail_mark_all_read, backup::backup_summary, backup::backup_export, backup::backup_pick, backup::backup_preview, backup::backup_apply, backup::backup_cancel, links::open_mail_link, native::native_mail_mode, native::native_auto_hide, native::native_pointer, native::native_bounds, native::native_cursor_events, native::native_show, native::native_context_menu, usage_stats::usage_stats_open, usage_stats::usage_stats_read, usage_stats::usage_stats_appearance, usage_stats::usage_stats_window_action, peripherals::peripherals_open, peripherals::peripherals_window_action, peripherals::peripherals_state, peripherals::peripherals_display_save, peripherals::peripherals_device_save, github_update::github_update_settings, github_update::github_update_check, github_update::github_update_install, update_installer::update_progress_subscribe])
         .setup(|app| {
             let path = app.path().app_data_dir()?.join("config.json"); let state = AppState::new(path);
-            let always_on_top = state.config.lock().unwrap().settings.always_on_top;
             app.manage(state);
             peripherals::monitor_worker(app.handle().clone());
             mail_watch::reconcile(app.handle(), None);
-            if let Some(window) = app.get_webview_window("main") { window.set_always_on_top(always_on_top)?; }
             let menu = native::menu(app.handle())?;
             tauri::tray::TrayIconBuilder::new().tooltip("Agent Island").icon(app.default_window_icon().expect("app icon").clone()).menu(&menu).show_menu_on_left_click(false)
                 .on_menu_event(|app, event| native::action(app, event.id.as_ref()))
