@@ -118,6 +118,19 @@ impl MemoStore {
         })
     }
 
+    fn delete(&self, path: &Path, id: &str) -> Result<(), String> {
+        self.with_memos(path, |memos| {
+            if !memos.iter().any(|memo| memo.draft.id == id) {
+                return Ok(());
+            }
+            let mut next = memos.clone();
+            next.retain(|memo| memo.draft.id != id);
+            persist_memos(path, &next)?;
+            *memos = next;
+            Ok(())
+        })
+    }
+
     fn reorder(&self, path: &Path, ids: Vec<String>) -> Result<Vec<MemoSummary>, String> {
         self.with_memos(path, |memos| {
             let positions: HashMap<_, _> = ids.iter().enumerate().map(|(index, id)| (id.as_str(), index)).collect();
@@ -211,6 +224,16 @@ pub async fn memo_save(app: AppHandle, draft: MemoDraft) -> Result<MemoSummary, 
 }
 
 #[tauri::command]
+pub async fn memo_delete(app: AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        state.memos.delete(&memo_path(&state), &id)?;
+        let _ = app.emit_to("main", "memo-changed", ());
+        Ok(())
+    }).await.map_err(|_| "备忘录删除任务异常")?
+}
+
+#[tauri::command]
 pub async fn memo_reorder(app: AppHandle, ids: Vec<String>) -> Result<Vec<MemoSummary>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
@@ -296,6 +319,30 @@ mod tests {
             assert_eq!(memos[0].pin_order, Some(0));
             assert_eq!(memos[1].pin_order, Some(1));
             assert_eq!(memos[1].draft.title, "已编辑");
+            Ok(())
+        }).unwrap();
+    }
+
+    #[test]
+    fn deleting_a_pinned_memo_persists_remaining_order_and_is_idempotent() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("memos.json");
+        let store = MemoStore::default();
+        for id in ["first", "second", "third"] {
+            store.save(&path, MemoDraft { id: id.into(), title: id.into(), html: String::new(),
+                text: String::new(), preview: String::new(), pinned: true }).unwrap();
+        }
+        store.reorder(&path, vec!["second".into(), "third".into(), "first".into()]).unwrap();
+        store.delete(&path, "second").unwrap();
+        store.delete(&path, "second").unwrap();
+        let appended = store.save(&path, MemoDraft { id: "fourth".into(), title: "第四条".into(), html: String::new(),
+            text: String::new(), preview: String::new(), pinned: true }).unwrap();
+        assert_eq!(appended.pin_order, Some(3));
+        MemoStore::default().with_memos(&path, |memos| {
+            assert!(!memos.iter().any(|memo| memo.draft.id == "second"));
+            let first = memos.iter().find(|memo| memo.pin_order == Some(0)).unwrap();
+            assert_eq!(first.draft.id, "third");
+            assert_eq!(memos.len(), 3);
             Ok(())
         }).unwrap();
     }

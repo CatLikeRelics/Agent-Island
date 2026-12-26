@@ -91,9 +91,19 @@ export const useMemoStore = defineStore('memos', () => {
     const pinned = pinnedNotes(notes)
     const pinOrder = draft.pinned ? pinned.find(item => item.id === draft.id)?.pinOrder ?? pinned.length : null
     const memo = { ...draft, pinOrder, updatedAt: new Date().toISOString() }
-    const next = notes.filter(item => item.id !== memo.id)
-    localStorage.setItem(previewKey, JSON.stringify([...next, memo]))
+    const next = [...notes.filter(item => item.id !== memo.id), memo]
+    localStorage.setItem(previewKey, JSON.stringify(next))
     summaries.value = next.map(summaryOf)
+  }
+
+  async function remove(id: string) {
+    if (isDesktop) await invoke('memo_delete', { id })
+    else {
+      const next = browserMemos().filter(note => note.id !== id)
+      localStorage.setItem(previewKey, JSON.stringify(next))
+    }
+    ++refreshVersion
+    summaries.value = summaries.value.filter(note => note.id !== id)
   }
 
   async function movePin(source: string, target: string, after: boolean) {
@@ -121,5 +131,5 @@ export const useMemoStore = defineStore('memos', () => {
     summaries.value = notes.map(summaryOf)
   }
 
-  return { recent, pinned, movePin, opening, openError, previewOpen, previewSelection, accept, refresh, open, search, read, save }
+  return { recent, pinned, movePin, remove, opening, openError, previewOpen, previewSelection, accept, refresh, open, search, read, save }
 })

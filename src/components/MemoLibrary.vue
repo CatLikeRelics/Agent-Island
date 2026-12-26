@@ -3,8 +3,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { errorText, invoke } from '../desktop/bridge'
-import { memoTitle, useMemoStore, type MemoAppearance, type MemoDraft, type MemoInit } from '../stores/memos'
+import { memoTitle, useMemoStore, type MemoAppearance, type MemoDraft, type MemoInit, type MemoSummary } from '../stores/memos'
 import { useMemoAutosave } from '../composables/useMemoAutosave'
+import { useMemoPinDrag } from '../composables/useMemoPinDrag'
 import { usePreviewStore } from '../stores/preview'
 import AppIcon from './AppIcon.vue'
 import MemoEditor from './MemoEditor.vue'
@@ -22,8 +23,17 @@ const closing = ref(false)
 const maximized = ref(false)
 const loadError = ref('')
 const titleInput = ref<HTMLInputElement>()
+const library = ref<HTMLElement>()
+const list = ref<HTMLElement>()
+const menuElement = ref<HTMLElement>()
+const noteMenu = ref<{ note: MemoSummary; x: number; y: number }>()
+const confirmDialog = ref<HTMLDialogElement>()
+const deleteTarget = ref<MemoSummary>()
+const deleteError = ref('')
+const deleting = ref(false)
+let menuAnchor: HTMLElement | null = null
 const { status, error: saveError, queue, flush } = useMemoAutosave(memos.save)
-const disableEditing = computed(() => navigating.value || closing.value)
+const disableEditing = computed(() => navigating.value || closing.value || deleting.value)
 const matches = ref<Set<string> | null>(null)
 const searching = ref(false)
 const visible = computed(() => query.value.trim() ? memos.recent.filter(note => matches.value?.has(note.id)) : memos.recent)
@@ -46,9 +56,9 @@ const noteGroups = computed(() => [
   { label: '置顶', notes: visiblePins.value },
   { label: '最近', notes: visible.value.filter(note => !note.pinned) },
 ].filter(group => group.notes.length))
-const draggedPin = ref<string>()
-const dropTarget = ref<{ id: string; after: boolean }>()
 const reordering = ref(false)
+const { draggedPin, dropTarget, begin: startPinDrag, move: movePinDrag, finish: finishPinDrag, cancel: cancelPinDrag, clear: clearPinDrag } =
+  useMemoPinDrag(list, () => reordering.value || disableEditing.value || !!deleteTarget.value, movePin)
 const saved = computed(() => memos.recent.find(note => note.id === draft.value?.id))
 const editedDate = computed(() => saved.value ? new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(saved.value.updatedAt)) : '')
 const statusText = computed(() => status.value === 'error' ? '保存失败' : status.value === 'saved' ? saved.value ? '已保存' : '新备忘录' : '正在保存…')
@@ -66,7 +76,7 @@ function togglePinned() {
   if (draft.value) { draft.value.pinned = !draft.value.pinned; stageSave() }
 }
 async function movePin(source: string, target: string, after: boolean) {
-  if (reordering.value) return
+  if (reordering.value || disableEditing.value || deleteTarget.value) return
   reordering.value = true
   loadError.value = ''
   try {
@@ -75,38 +85,67 @@ async function movePin(source: string, target: string, after: boolean) {
   finally { reordering.value = false }
 }
 
-function clearPinDrag() {
-  draggedPin.value = undefined
-  dropTarget.value = undefined
-}
-function startPinDrag(event: DragEvent, id: string) {
-  if (reordering.value || !event.dataTransfer) { event.preventDefault(); return }
-  event.dataTransfer.effectAllowed = 'move'
-  event.dataTransfer.setData('text/plain', id)
-  const row = (event.currentTarget as HTMLElement).closest('.memo-note-row')
-  if (row) event.dataTransfer.setDragImage(row, 20, row.clientHeight / 2)
-  draggedPin.value = id
-}
-function dragOverPin(event: DragEvent, id: string) {
-  if (!draggedPin.value || draggedPin.value === id || reordering.value) return
-  event.preventDefault()
-  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
-  const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  dropTarget.value = { id, after: event.clientY >= bounds.top + bounds.height / 2 }
-}
-function leavePin(event: DragEvent, id: string) {
-  if (dropTarget.value?.id === id && !(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
-    dropTarget.value = undefined
-  }
-}
-function dropPin(event: DragEvent, id: string) {
-  const source = draggedPin.value
-  if (!source || source === id) return
-  event.preventDefault()
-  const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  const after = event.clientY >= bounds.top + bounds.height / 2
+async function openNoteMenu(event: MouseEvent | KeyboardEvent, note: MemoSummary) {
+  if (disableEditing.value || deleteTarget.value || !library.value) return
   clearPinDrag()
-  void movePin(source, id, after)
+  const anchor = event.currentTarget as HTMLElement
+  menuAnchor = anchor.matches('button') ? anchor : anchor.querySelector('.memo-list-note')
+  const bounds = library.value.getBoundingClientRect()
+  const row = anchor.getBoundingClientRect()
+  const mouse = 'clientX' in event && (event.clientX !== 0 || event.clientY !== 0)
+  const x = (mouse ? event.clientX : row.left + 8) - bounds.left
+  const y = (mouse ? event.clientY : row.bottom) - bounds.top
+  noteMenu.value = { note, x, y }
+  await nextTick()
+  if (noteMenu.value?.note.id !== note.id || !menuElement.value) return
+  noteMenu.value.x = Math.max(4, Math.min(x, bounds.width - menuElement.value.offsetWidth - 4))
+  noteMenu.value.y = Math.max(4, Math.min(y, bounds.height - menuElement.value.offsetHeight - 4))
+  menuElement.value.querySelector('button')?.focus({ preventScroll: true })
+}
+function dismissNoteMenu(restoreFocus = false) {
+  noteMenu.value = undefined
+  if (restoreFocus) menuAnchor?.focus()
+}
+function closeOutsideMenu(event: PointerEvent) {
+  if (noteMenu.value && !menuElement.value?.contains(event.target as Node)) dismissNoteMenu()
+}
+function openDeleteDialog() {
+  if (!noteMenu.value || !confirmDialog.value || disableEditing.value) return
+  deleteTarget.value = noteMenu.value.note
+  deleteError.value = ''
+  dismissNoteMenu()
+  confirmDialog.value.showModal()
+}
+function closeDeleteDialog(restoreFocus = true) {
+  confirmDialog.value?.close()
+  deleteTarget.value = undefined
+  if (restoreFocus) menuAnchor?.focus()
+  menuAnchor = null
+}
+function cancelDelete() {
+  if (!deleting.value) closeDeleteDialog()
+}
+async function confirmDelete() {
+  const target = deleteTarget.value
+  if (!target || deleting.value) return
+  deleting.value = true
+  deleteError.value = ''
+  let removedCurrent = false
+  try {
+    if (!await flush()) { deleteError.value = saveError.value; return }
+    await memos.remove(target.id)
+    removedCurrent = draft.value?.id === target.id
+    if (removedCurrent) draft.value = undefined
+    closeDeleteDialog(false)
+  } catch (error) { deleteError.value = errorText(error) }
+  finally { deleting.value = false }
+
+  if (props.standalone ? !appearance.value.enabled : !preview.settings.memoEnabled) await requestClose()
+  else {
+    if (removedCurrent) await select(visiblePins.value[0]?.id ?? visible.value[0]?.id)
+    await nextTick()
+    library.value?.querySelector<HTMLElement>('.memo-list-note[aria-current="true"]')?.focus({ preventScroll: true })
+  }
 }
 function nudgePin(id: string, direction: -1 | 1) {
   const current = visiblePins.value.findIndex(note => note.id === id)
@@ -115,7 +154,7 @@ function nudgePin(id: string, direction: -1 | 1) {
 }
 
 async function select(id?: string, create = false) {
-  if (closing.value || (id && draft.value?.id === id) || (!id && !create)) return
+  if (closing.value || deleting.value || (id && draft.value?.id === id) || (!id && !create)) return
   const request = ++navigation
   navigating.value = true
   try {
@@ -130,7 +169,7 @@ async function select(id?: string, create = false) {
 }
 
 async function requestClose() {
-  if (closing.value) return
+  if (closing.value || deleting.value) return
   closing.value = true
   ++navigation
   navigating.value = false
@@ -182,6 +221,7 @@ function beforeUnload(event: BeforeUnloadEvent) {
 }
 
 onMounted(async () => {
+  document.addEventListener('pointerdown', closeOutsideMenu, true)
   try {
     if (props.standalone) {
       retain(await getCurrentWindow().onCloseRequested(event => {
@@ -208,6 +248,7 @@ onMounted(async () => {
 watch(() => preview.settings.memoEnabled, enabled => { if (!props.standalone && !enabled) void requestClose() })
 onBeforeUnmount(() => {
   disposed = true
+  document.removeEventListener('pointerdown', closeOutsideMenu, true)
   window.removeEventListener('beforeunload', beforeUnload)
   unlisteners.forEach(unlisten => unlisten())
 })
@@ -215,7 +256,7 @@ defineExpose({ requestClose })
 </script>
 
 <template>
-  <section class="memo-library product-surface" :class="{ 'memo-standalone': standalone, 'is-maximized': maximized }"
+  <section ref="library" class="memo-library product-surface" :class="{ 'memo-standalone': standalone, 'is-maximized': maximized }"
     :data-theme="standalone ? appearance.theme : preview.settings.theme"
     :style="{ '--panel-opacity': (standalone ? appearance.opacity : preview.settings.opacity) / 100 }"
     aria-label="备忘录窗口">
@@ -235,22 +276,24 @@ defineExpose({ requestClose })
     <div class="memo-library-body">
       <aside class="memo-library-sidebar" aria-label="备忘录列表">
         <label class="memo-search"><AppIcon name="search" :size="16" /><input v-model="query" type="search" placeholder="搜索备忘录" aria-label="搜索备忘录" /></label>
-        <div class="memo-note-list">
+        <div ref="list" class="memo-note-list" @scroll="dismissNoteMenu()">
           <section v-for="group in noteGroups" :key="group.label">
             <h2>{{ group.label }}</h2>
-            <div v-for="note in group.notes" :key="note.id" class="memo-note-row"
+            <div v-for="note in group.notes" :key="note.id" class="memo-note-row" :data-pin-id="note.pinned ? note.id : undefined"
               :class="{ 'has-pin-grip': note.pinned && memos.pinned.length > 1, 'pin-dragging': draggedPin === note.id,
                 'drop-before': dropTarget?.id === note.id && !dropTarget.after, 'drop-after': dropTarget?.id === note.id && dropTarget.after }"
-              @dragover="note.pinned && dragOverPin($event, note.id)" @dragleave="leavePin($event, note.id)" @drop="note.pinned && dropPin($event, note.id)">
+              @contextmenu.prevent.stop="openNoteMenu($event, note)">
               <button class="memo-list-note" :class="{ selected: note.id === draft?.id }"
-                :aria-current="note.id === draft?.id ? 'true' : undefined" @click="select(note.id)">
+                :aria-current="note.id === draft?.id ? 'true' : undefined" aria-haspopup="menu"
+                @click="select(note.id)" @keydown.shift.f10.prevent="openNoteMenu($event, note)" @keydown.context-menu.prevent="openNoteMenu($event, note)">
                 <AppIcon :name="note.pinned ? 'pin' : 'note'" :size="15" />
                 <span><strong>{{ memoTitle(note) }}</strong><small v-if="note.preview">{{ note.preview }}</small></span>
                 <time :datetime="note.updatedAt">{{ new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric' }).format(new Date(note.updatedAt)) }}</time>
               </button>
               <button v-if="note.pinned && memos.pinned.length > 1" type="button" class="memo-pin-grip icon-button"
-                :aria-label="'拖动排序：' + memoTitle(note)" title="拖动排序，也可按 Alt 加上下方向键" :draggable="!reordering"
-                :disabled="reordering" @dragstart="startPinDrag($event, note.id)" @dragend="clearPinDrag"
+                :aria-label="'拖动排序：' + memoTitle(note)" title="拖动排序，也可按 Alt 加上下方向键"
+                :disabled="reordering || deleting" @pointerdown="startPinDrag($event, note.id)" @pointermove="movePinDrag"
+                @pointerup="finishPinDrag" @pointercancel="cancelPinDrag" @lostpointercapture="cancelPinDrag"
                 @keydown.alt.up.prevent="nudgePin(note.id, -1)" @keydown.alt.down.prevent="nudgePin(note.id, 1)">
                 <AppIcon name="grip" :size="16" />
               </button>
@@ -276,6 +319,24 @@ defineExpose({ requestClose })
         </div>
       </section>
     </div>
+    <div v-if="noteMenu" ref="menuElement" class="memo-note-menu" role="menu" aria-label="备忘录操作"
+      :style="{ left: noteMenu.x + 'px', top: noteMenu.y + 'px' }" @keydown.esc.stop.prevent="dismissNoteMenu(true)">
+      <button type="button" role="menuitem" @click="openDeleteDialog"><AppIcon name="trash" :size="16" />删除备忘录</button>
+    </div>
+
+    <dialog ref="confirmDialog" class="memo-delete-dialog product-surface" aria-labelledby="memo-delete-title"
+      aria-describedby="memo-delete-description" @cancel.prevent="cancelDelete">
+      <form @submit.prevent="confirmDelete">
+        <h2 id="memo-delete-title">删除备忘录</h2>
+        <p id="memo-delete-description">确定删除「{{ deleteTarget ? memoTitle(deleteTarget) : '' }}」吗？此操作无法撤销。</p>
+        <p v-if="deleteError" class="memo-delete-error" role="alert">{{ deleteError }}</p>
+        <div class="memo-delete-actions">
+          <button type="button" class="memo-delete-cancel" :disabled="deleting" autofocus @click="cancelDelete">取消</button>
+          <button type="submit" class="memo-delete-confirm" :disabled="deleting">{{ deleting ? '正在删除…' : '删除' }}</button>
+        </div>
+      </form>
+    </dialog>
+
     <template v-if="standalone && !maximized">
       <span v-for="edge in resizeEdges" :key="edge" class="mail-resize-handle" :class="'resize-' + edge" aria-hidden="true" @pointerdown.stop.prevent="action('resize', edge)" />
     </template>

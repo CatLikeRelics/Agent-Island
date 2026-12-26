@@ -41,7 +41,7 @@ html.memo-window-mode, .memo-window-mode body, .memo-window-mode #app { margin: 
 .memo-library-header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 56px; padding: 10px 20px; border-bottom: 1px solid var(--surface-line); user-select: none; }
 .memo-library-header > div { display: flex; align-items: center; gap: 12px; }
 .memo-library-header > div:first-child > svg { color: var(--surface-muted); }
-.memo-library-header h1 { font-size: 17px; font-weight: 650; }
+.memo-library-header h1 { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.25; }
 .memo-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; color: #243a2c; background: var(--accent); white-space: nowrap; }
 .memo-primary:disabled { opacity: .55; }
 .memo-library-body { display: grid; grid-template-columns: clamp(180px, 28%, 300px) minmax(0, 1fr); flex: 1; min-height: 0; }
@@ -110,3 +110,26 @@ html.memo-window-mode, .memo-window-mode body, .memo-window-mode #app { margin: 
 
 .memo-link-form { display: flex; align-items: center; flex: none; gap: 7px; padding: 6px 0; font-size: 13px; }
 .memo-link-form input { flex: 1; min-width: 0; color: var(--surface-text); background: var(--surface-inset); border: 1px solid var(--surface-border); border-radius: 6px; padding: 6px 8px; }
+
+.memo-note-menu {
+  position: absolute;
+  z-index: 6;
+  min-width: 142px;
+  padding: 4px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--surface-popover, var(--surface-bg));
+  box-shadow: 0 8px 24px #0004;
+}
+.memo-note-menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 9px; border-radius: 5px; text-align: left; color: var(--color-danger); }
+.memo-note-menu button:is(:focus-visible, :hover) { background: var(--surface-raised); }
+.memo-delete-dialog { position: fixed; inset: 0; margin: auto; width: min(380px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--surface-border); border-radius: 15px; }
+.memo-delete-dialog::backdrop { background: #0007; }
+.memo-delete-dialog h2 { font-size: 17px; margin-bottom: 10px; }
+.memo-delete-dialog p { color: var(--surface-muted); line-height: 1.55; overflow-wrap: anywhere; }
+.memo-delete-dialog .memo-delete-error { margin-top: 8px; color: var(--color-danger); }
+.memo-delete-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.memo-delete-actions button { padding: 7px 13px; border: 1px solid var(--surface-border); border-radius: 7px; }
+.memo-delete-actions button:disabled { opacity: .55; }
+.memo-delete-cancel:hover { background: var(--surface-raised); }
+.memo-delete-confirm { color: #281716; background: var(--color-danger); }
