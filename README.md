@@ -35,7 +35,7 @@ HTML 正文继续位于不具备同源权限的沙盒中，邮件自带脚本会
 
 桌面构建需要 Node.js、pnpm、Rust MSVC 工具链、Microsoft C++ Build Tools 和 .NET 10 SDK。脚本会优先使用本项目 `.desktop-tools` 中的工具，否则使用系统工具。开发模式使用 5174 端口，与浏览器预览 5173 分开。
 
-Windows 安装包随应用分发独立的 Python 和 `python-miio`，安装后可直接配置米家插座。`desktop:build` 在构建时下载并校验运行时，并按 `scripts/mijia-requirements.txt` 安装固定版本的依赖。
+Windows 安装包和便携版均由 Rust 主程序通过局域网直接读取米家插座，无需安装 Python。升级后可继续使用已保存的插座 IP 和设备 Token。
 
 打包脚本按版本将安装包、便携版和 C# 运行时输出到 `release/<版本号>/`，例如 `release/0.4.11/`。最终用户不需要安装 Rust、Node.js、.NET 或编译工具，WebView2 由安装程序按需安装。便携版使用外设电量时需保留主程序旁的 `csharp-helper` 目录。
 

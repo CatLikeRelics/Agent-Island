@@ -43,8 +43,8 @@ switch ($Action) {
     & (Join-Path $PSScriptRoot 'pnpm.cmd') exec tauri dev
   }
   'build' {
-    $taskVersion = (Get-Content -Raw -LiteralPath (Join-Path $taskProjectRoot 'package.json') | ConvertFrom-Json).version
-    $taskTauriConfig = Get-Content -Raw -LiteralPath (Join-Path $taskProjectRoot 'src-tauri/tauri.conf.json') | ConvertFrom-Json
+    $taskVersion = (Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $taskProjectRoot 'package.json') | ConvertFrom-Json).version
+    $taskTauriConfig = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $taskProjectRoot 'src-tauri/tauri.conf.json') | ConvertFrom-Json
     if ($taskVersion -notmatch '^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$' -or $taskTauriConfig.version -ne $taskVersion) {
       throw 'The release version must match in package.json and src-tauri/tauri.conf.json.'
     }
@@ -61,10 +61,9 @@ switch ($Action) {
       throw "Both local update signing key files are required at $taskKey and $taskPublicKey. Restore the existing key to keep installed clients eligible for updates."
     }
     $env:AGENT_ISLAND_UPDATE_PUBLIC_KEY = (Get-Content -Raw -LiteralPath $taskPublicKey).Trim()
-    & (Join-Path $PSScriptRoot 'prepare-mijia-runtime.ps1')
     & (Join-Path $PSScriptRoot 'prepare-peripheral-runtime.ps1')
     $env:RUSTFLAGS = '-C target-feature=+crt-static'
-    & $taskPnpm exec tauri build --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.mijia-bundle.conf.json
+    & $taskPnpm exec tauri build --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.windows-bundle.conf.json
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $taskRelease = Join-Path $taskProjectRoot "release/$taskVersion"
     $taskTargetRoot = if ($env:CARGO_TARGET_DIR) { [IO.Path]::GetFullPath($env:CARGO_TARGET_DIR) }

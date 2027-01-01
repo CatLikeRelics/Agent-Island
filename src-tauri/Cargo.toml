@@ -1,6 +1,6 @@
 [package]
 name = "agent-island"
-version = "0.4.32"
+version = "0.4.33"
 description = "Agent quota and mailbox desktop island"
 authors = ["LazyCat"]
 edition = "2021"
@@ -22,7 +22,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 chrono = { version = "0.4", features = ["serde"] }
-tokio = { version = "1", features = ["process", "sync", "time"] }
+tokio = { version = "1", features = ["net", "process", "sync", "time"] }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 imap = "=3.0.0-alpha.15"
 native-tls = "0.2"
@@ -34,6 +34,10 @@ semver = "1"
 walkdir = "2"
 argon2 = { version = "0.5", features = ["zeroize"] }
 aes-gcm = { version = "0.10", features = ["zeroize"] }
+aes = { version = "0.8", features = ["zeroize"] }
+cbc = { version = "0.1", features = ["alloc", "zeroize"] }
+md-5 = "0.10"
+subtle = "2"
 getrandom = "0.3"
 tempfile = "3"
 zeroize = { version = "1", features = ["serde"] }

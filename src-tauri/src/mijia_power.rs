@@ -1,21 +1,39 @@
+mod miio;
+
 use crate::{config::AppState, secrets};
 use chrono::{SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{env, ffi::OsString, fs, io, net::Ipv4Addr, process::Stdio, time::Duration};
-use tauri::{path::BaseDirectory, AppHandle, Manager};
-use tokio::{process::Command, sync::Mutex, time::timeout};
+use std::{env, fs, net::{Ipv4Addr, SocketAddrV4}, time::Duration};
+use tokio::sync::Mutex;
 use zeroize::Zeroizing;
 
-const ADAPTER: &str = include_str!("mijia_power.py");
-const REQUEST_TIMEOUT: Duration = Duration::from_millis(4500);
-const DIAGNOSTICS_TIMEOUT: Duration = Duration::from_secs(22);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
+const DIAGNOSTICS_REQUEST_TIMEOUT: Duration = Duration::from_millis(800);
 const LOG_NAME: &str = "mijia-plug-diagnostics.json";
 const UNAVAILABLE: &str = "无法读取插座功率，请检查局域网连接和设备 Token";
 const TIMED_OUT: &str = "读取插座功率超时";
 pub(crate) static POWER_READ: Mutex<()> = Mutex::const_new(());
 const CREDENTIAL: &str = "mijia-plug";
 const DEFAULT_NAME: &str = "米家智能插座 3";
+
+// Union of readable properties from the v1 and v2 cuco.plug.v3 specifications.
+const DIAGNOSTIC_PROPERTIES: &[(u8, &[&str])] = &[
+    (11, &["energy_counter", "real_power"]),
+    (1, &["manufacturer", "model", "device_id", "firmware", "serial_number"]),
+    (2, &["on", "power_on_state", "fault"]),
+    (3, &["", "indicator_mode", "indicator_start", "indicator_end"]),
+    (4, &["charge_protection", "charge_power", "charge_duration"]),
+    (5, &["cycle_enabled", "cycle_settings"]),
+    (7, &["physical_lock"]),
+    (8, &["countdown_enabled", "countdown_duration", "countdown_remaining"]),
+    (9, &["power_limit_enabled", "power_limit_w"]),
+    (10, &["overuse_alert", "daily_alert_threshold", "monthly_alert_threshold"]),
+    (12, &["switch_count", "temperature"]),
+    (13, &["indicator"]),
+    (14, &["charge_power_extended", "charge_duration_extended"]),
+    (15, &["power_limit_extended_w"]),
+];
 
 #[derive(Serialize, Deserialize)]
 struct PlugDevice {
@@ -126,16 +144,6 @@ pub struct PowerSample {
     is_on: Option<bool>,
 }
 
-#[derive(Deserialize)]
-#[serde(tag = "status", rename_all = "snake_case")]
-enum AdapterReply {
-    Reply { result: Value },
-    DeviceError { code: Option<i64> },
-    Timeout,
-    Unavailable,
-    MissingLibrary,
-}
-
 fn device_error(code: Option<i64>) -> String {
     match code {
         Some(code) => format!("插座返回错误码 {code}"),
@@ -143,13 +151,13 @@ fn device_error(code: Option<i64>) -> String {
     }
 }
 
-fn decode_reply(stdout: &[u8]) -> Result<Value, String> {
-    match serde_json::from_slice(stdout).map_err(|_| "插座响应格式无效")? {
-        AdapterReply::Reply { result } => Ok(result),
-        AdapterReply::DeviceError { code } => Err(device_error(code)),
-        AdapterReply::Timeout => Err(TIMED_OUT.into()),
-        AdapterReply::Unavailable => Err(UNAVAILABLE.into()),
-        AdapterReply::MissingLibrary => Err("所选 Python 未安装 python-miio".into()),
+fn read_error(error: miio::Error) -> String {
+    match error {
+        miio::Error::Device(code) => device_error(code),
+        miio::Error::Timeout => TIMED_OUT.into(),
+        miio::Error::Unavailable => UNAVAILABLE.into(),
+        miio::Error::InvalidResponse => "插座响应格式无效".into(),
+        miio::Error::InvalidToken => "插座响应校验失败，请检查设备 Token".into(),
     }
 }
 
@@ -193,42 +201,11 @@ fn enabled_device() -> Result<PlugDevice, String> {
     config.device.map_or_else(env_device, Ok)
 }
 
-fn python_executable(app: &AppHandle) -> OsString {
-    if let Ok(path) = app.path().resolve("mijia-python/python.exe", BaseDirectory::Resource) {
-        if path.is_file() {
-            return path.into_os_string();
-        }
+impl PlugDevice {
+    async fn connect(&self) -> Result<miio::Client, String> {
+        miio::Client::connect(SocketAddrV4::new(self.ip, miio::PORT), &self.token, REQUEST_TIMEOUT)
+            .await.map_err(read_error)
     }
-    env::var_os("MIJIA_PLUG_PYTHON").filter(|path| !path.is_empty())
-        .unwrap_or_else(|| OsString::from(if cfg!(windows) { "python.exe" } else { "python3" }))
-}
-
-async fn read_adapter(app: &AppHandle, PlugDevice { ip, token }: PlugDevice, diagnostics: bool) -> Result<Value, String> {
-    let mut command = Command::new(python_executable(app));
-    command.args(["-I", "-B", "-c", ADAPTER])
-        .env("MIJIA_PLUG_IP", ip.to_string())
-        .env("MIJIA_PLUG_TOKEN", token.as_str())
-        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null())
-        .kill_on_drop(true);
-    let deadline = if diagnostics {
-        command.arg("diagnostics");
-        DIAGNOSTICS_TIMEOUT
-    } else {
-        REQUEST_TIMEOUT
-    };
-    #[cfg(windows)]
-    command.creation_flags(0x08000000); // CREATE_NO_WINDOW
-
-    let child = command.spawn().map_err(|error| match error.kind() {
-        io::ErrorKind::NotFound => "未找到 Python，请安装或配置 MIJIA_PLUG_PYTHON",
-        _ => "无法启动插座读取程序",
-    })?;
-    let output = timeout(deadline, child.wait_with_output()).await
-        .map_err(|_| TIMED_OUT)?.map_err(|_| UNAVAILABLE)?;
-    if !output.status.success() {
-        return Err(UNAVAILABLE.into());
-    }
-    decode_reply(&output.stdout)
 }
 
 fn sampled_at() -> String {
@@ -236,9 +213,14 @@ fn sampled_at() -> String {
 }
 
 #[tauri::command]
-pub async fn mijia_power_read(app: AppHandle) -> Result<PowerSample, String> {
+pub async fn mijia_power_read() -> Result<PowerSample, String> {
     let _guard = POWER_READ.try_lock().map_err(|_| "插座正在读取，请稍候")?;
-    let properties = read_adapter(&app, enabled_device()?, false).await?;
+    let device = enabled_device()?;
+    let mut client = device.connect().await?;
+    let properties = client.properties(&[
+        json!({"did": "real_power", "siid": 11, "piid": 2}),
+        json!({"did": "on", "siid": 2, "piid": 1}),
+    ], REQUEST_TIMEOUT).await.map_err(read_error)?;
     let power_w = decode_power(&properties)?;
     Ok(PowerSample { power_w, sampled_at: sampled_at(), is_on: decode_switch(&properties) })
 }
@@ -252,16 +234,77 @@ pub struct DiagnosticSummary {
     error: Option<String>,
 }
 
+fn diagnostic_value(row: &mut Value, response: Option<&Value>, token: &str) -> &'static str {
+    let Some(response) = response else { return "missing" };
+    let Some(code) = response["code"].as_i64() else { return "invalid_code" };
+    row["code"] = json!(code);
+    if code != 0 {
+        return "device_error";
+    }
+    let Some(value) = response.get("value") else { return "missing_value" };
+    let name = row["did"].as_str().unwrap_or_default();
+    if matches!(name, "device_id" | "serial_number" | "cycle_settings") {
+        return "redacted";
+    }
+    let valid = match value {
+        Value::String(value) => {
+            if !matches!(name, "manufacturer" | "model" | "firmware")
+                || value.to_ascii_lowercase().contains(token)
+                || !matches!(value.len(), 1..=64)
+                || !value.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._ -".contains(&byte))
+            {
+                return "redacted";
+            }
+            true
+        }
+        Value::Bool(_) => true,
+        Value::Number(number) if number.is_f64() => number.as_f64().is_some_and(f64::is_finite),
+        Value::Number(number) => number.as_i64().is_some_and(|value| value.unsigned_abs() < (1 << 53)),
+        _ => false,
+    };
+    if !valid {
+        return "invalid_value";
+    }
+    row["value"] = value.clone();
+    "ok"
+}
+
+async fn collect_diagnostics(device: &PlugDevice) -> Result<Vec<Value>, String> {
+    let mut client = device.connect().await?;
+    let token = Zeroizing::new(device.token.to_ascii_lowercase());
+    let mut rows = Vec::new();
+    for &(siid, names) in DIAGNOSTIC_PROPERTIES {
+        let requests: Vec<_> = names.iter().enumerate()
+            .filter(|(_, name)| !name.is_empty())
+            .map(|(index, name)| json!({"did": name, "siid": siid, "piid": index + 1}))
+            .collect();
+        let result = client.properties(&requests, DIAGNOSTICS_REQUEST_TIMEOUT).await;
+        for mut row in requests {
+            let status = match &result {
+                Ok(response) if response.is_array() => {
+                    let property = find_property(response, row["did"].as_str().unwrap_or_default());
+                    diagnostic_value(&mut row, property, &token)
+                }
+                Ok(_) | Err(miio::Error::InvalidResponse) => "invalid_response",
+                Err(miio::Error::Device(code)) => {
+                    row["code"] = json!(code);
+                    "device_error"
+                }
+                Err(miio::Error::Timeout) => "timeout",
+                Err(_) => "unavailable",
+            };
+            row["status"] = json!(status);
+            rows.push(row);
+        }
+    }
+    Ok(rows)
+}
+
 #[tauri::command]
-pub async fn mijia_power_diagnostics(app: AppHandle, state: tauri::State<'_, AppState>) -> Result<DiagnosticSummary, String> {
+pub async fn mijia_power_diagnostics(state: tauri::State<'_, AppState>) -> Result<DiagnosticSummary, String> {
     let _guard = POWER_READ.lock().await;
     let captured = match enabled_device() {
-        Ok(device) => read_adapter(&app, device, true).await.and_then(|value| {
-            match value {
-                Value::Array(rows) => Ok(rows),
-                _ => Err("插座诊断响应格式无效".into()),
-            }
-        }),
+        Ok(device) => collect_diagnostics(&device).await,
         Err(error) => Err(error),
     };
     let (rows, error) = match captured {
@@ -335,6 +378,20 @@ mod tests {
         for value in [json!("48"), json!(true), Value::Null] {
             assert!(decode_power(&response(0, Some(value))).unwrap_err().contains("有效数字"));
         }
-        assert_eq!(decode_reply(br#"{"status":"timeout"}"#).unwrap_err(), TIMED_OUT);
+        assert_eq!(read_error(miio::Error::Timeout), TIMED_OUT);
+    }
+
+    #[test]
+    fn diagnostics_keep_sensor_values_and_redact_identifiers() {
+        let token = "000102030405060708090a0b0c0d0e0f";
+        let mut power = json!({"did": "real_power"});
+        assert_eq!(diagnostic_value(&mut power, Some(&json!({"code": 0, "value": 0})), token), "ok");
+        assert_eq!(power["value"], 0);
+
+        for (name, value) in [("serial_number", json!(123)), ("model", json!(token.to_uppercase()))] {
+            let mut row = json!({"did": name});
+            assert_eq!(diagnostic_value(&mut row, Some(&json!({"code": 0, "value": value})), token), "redacted");
+            assert!(row.get("value").is_none());
+        }
     }
 }
